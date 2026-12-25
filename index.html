@@ -1,2164 +1,386 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Integreat! - Calculus Roguelike</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;0,9..144,800;1,9..144,600;1,9..144,800&family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
-<style>
-:root{--ink:#120d1e;--panel:#2a2046;--panel2:#3a2d5c;--edge:#5a4a8a;--gold:#ffd23f;--red:#ff4c5b;--blue:#4aa8ff;--green:#3ddc84;--purple:#b36bff;--teal:#2ee6c0;--cream:#fff4d6;
-  --px:'Press Start 2P',monospace;--vt:'VT323',monospace;--math:'Fraunces',Georgia,serif}
-*{box-sizing:border-box}
-.hidden{display:none!important}
-body{margin:0;height:100vh;width:100vw;display:flex;align-items:center;justify-content:center;overflow:hidden;background:#05030b;font-family:var(--vt);font-size:20px;color:var(--cream);user-select:none}
-img{image-rendering:pixelated}
-button{font-family:inherit}
-#app-scaler{width:1280px;height:800px;position:relative;transform-origin:center center;overflow:hidden;background:#1a1030}
-#app-scaler.curved{border-radius:34px/30px}
-#screen{position:absolute;inset:0}
-#bg,#fx{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated}
-#fx{pointer-events:none}
-#app-scaler.nogl #screen{background:linear-gradient(120deg,#2a2060,#7a2a5a,#1f3f7a,#2a2060);background-size:400% 400%;animation:gradmove 12s ease infinite}
-@keyframes gradmove{50%{background-position:100% 50%}}
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Integreat! - Calculus Roguelike</title>
+    <meta name="description" content="A calculus roguelike: beat enemies by integrating them." />
+    <meta name="theme-color" content="#120d1e" />
+    <link rel="icon" type="image/png" href="icon.png" />
+    <link rel="apple-touch-icon" href="icon.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;0,9..144,800;1,9..144,600;1,9..144,800&family=Press+Start+2P&family=VT323&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <svg width="0" height="0" style="position: absolute">
+      <filter id="chroma" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+        <feColorMatrix in="SourceGraphic" type="matrix" values="1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0" result="r" />
+        <feOffset id="chr-r" in="r" dx="0" dy="0" result="ro" />
+        <feColorMatrix in="SourceGraphic" type="matrix" values="0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 1 0" result="g" />
+        <feColorMatrix in="SourceGraphic" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0 0 1 0" result="b" />
+        <feOffset id="chr-b" in="b" dx="0" dy="0" result="bo" />
+        <feBlend mode="screen" in="ro" in2="g" result="rg" />
+        <feBlend mode="screen" in="rg" in2="bo" />
+      </filter>
+      <filter id="lens" filterUnits="userSpaceOnUse" x="0" y="0" width="1280" height="800" color-interpolation-filters="sRGB">
+        <feImage id="lens-map" x="0" y="0" width="1280" height="800" preserveAspectRatio="none" result="m" />
+        <feColorMatrix in="m" type="matrix" values="1 0 0 0 0.0157 0 1 0 0 0 0 0 1 0 0 0 0 0 1 0" result="mx" />
+        <feColorMatrix in="m" type="matrix" values="1 0 0 0 0 0 1 0 0 0.0157 0 0 1 0 0 0 0 0 1 0" result="my" />
+        <feColorMatrix in="m" type="matrix" values="1 0 0 0 0.0157 0 1 0 0 0.0157 0 0 1 0 0 0 0 0 1 0" result="mxy" />
+        <feDisplacementMap class="lens-disp" in="SourceGraphic" in2="m" scale="32" xChannelSelector="R" yChannelSelector="G" result="s0" />
+        <feDisplacementMap class="lens-disp" in="SourceGraphic" in2="mx" scale="32" xChannelSelector="R" yChannelSelector="G" result="s1" />
+        <feDisplacementMap class="lens-disp" in="SourceGraphic" in2="my" scale="32" xChannelSelector="R" yChannelSelector="G" result="s2" />
+        <feDisplacementMap class="lens-disp" in="SourceGraphic" in2="mxy" scale="32" xChannelSelector="R" yChannelSelector="G" result="s3" />
+        <feComposite in="s0" in2="s1" operator="arithmetic" k2="0.5" k3="0.5" result="a0" />
+        <feComposite in="s2" in2="s3" operator="arithmetic" k2="0.5" k3="0.5" result="a1" />
+        <feComposite in="a0" in2="a1" operator="arithmetic" k2="0.5" k3="0.5" />
+      </filter>
+    </svg>
+    <div id="app-scaler" class="curved" data-scene="menu">
+      <div id="glass">
+        <div id="screen">
+          <canvas id="bg"></canvas><canvas id="fx"></canvas>
 
-/* scene visibility */
-#app-scaler:not([data-scene=game]) .sc-game,#app-scaler:not([data-scene=hub]) .sc-hub,#app-scaler:not([data-scene=menu]) .sc-menu,
-#app-scaler:not([data-scene=collection]) .sc-coll,#app-scaler[data-scene=menu] .sc-play,#app-scaler[data-scene=collection] .sc-play{display:none!important}
-
-/* ---------- CRT stack ---------- */
-#crt{position:absolute;inset:0;pointer-events:none;z-index:400}
-#crt>div{position:absolute;inset:0}
-#crt-glow{backdrop-filter:blur(3px) brightness(.62) contrast(2.4) saturate(1.3);-webkit-backdrop-filter:blur(3px) brightness(.62) contrast(2.4) saturate(1.3);mix-blend-mode:screen;opacity:.42}
-#crt-scan{background:repeating-linear-gradient(180deg,rgba(0,0,0,0) 0 1px,rgba(0,0,0,.26) 1px 3px);mix-blend-mode:multiply}
-#crt-vig{background:radial-gradient(ellipse 75% 72% at 50% 50%,transparent 62%,rgba(0,0,0,.5) 100%)}
-#crt-curve{border-radius:34px/30px;box-shadow:inset 0 0 0 2px rgba(0,0,0,.8),inset 0 0 60px 18px rgba(0,0,0,.55);
-  background:radial-gradient(ellipse 120% 90% at 30% 8%,rgba(255,255,255,.05),transparent 40%)}
-#crt-flick{background:rgba(255,255,255,.015);animation:flick .16s steps(2) infinite}
-@keyframes flick{50%{opacity:.25}}
-body.no-curve #crt-curve{display:none}body.no-curve #app-scaler.curved{border-radius:0}
-body.no-flicker #crt-flick{display:none}
-body.no-glow #crt-glow{display:none}
-
-/* ---------- windows (fixed) ---------- */
-.win{position:absolute;z-index:12;background:linear-gradient(180deg,var(--panel2),var(--panel));border:4px solid var(--ink);border-radius:12px;
-  box-shadow:0 6px 0 #0b0714,inset 0 0 0 3px var(--edge),0 18px 40px rgba(0,0,0,.55);animation:bob var(--bd,5s) ease-in-out infinite;overflow:hidden}
-@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
-.win-title{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;background:var(--ink);color:var(--gold);font-family:var(--px);font-size:10px;letter-spacing:1px;min-height:34px}
-.win-body{padding:12px}
-.lbl{display:block;font-family:var(--px);font-size:7px;color:#a79fd0;letter-spacing:1px;margin-bottom:5px}
-.ibtn{width:24px;height:24px;border:3px solid var(--edge);background:var(--panel2);border-radius:3px;display:grid;place-items:center;cursor:pointer;color:var(--gold);font-family:var(--px);font-size:9px;padding:0}
-.ibtn:hover{border-color:var(--gold)}
-.ibtn img{width:14px;height:14px}
-.collapsible{display:grid;grid-template-rows:1fr;transition:grid-template-rows .35s cubic-bezier(.3,1.2,.5,1)}
-.collapsible>div{overflow:hidden;min-height:0}
-.collapsed .collapsible{grid-template-rows:0fr}
-
-/* ---------- buttons: single ink border, inner bevel, offset shadow ---------- */
-.pbtn{--c:#4aa8ff;--d:#2563a8;position:relative;font-family:var(--px);font-size:12px;line-height:1;color:#fff;background:var(--c);border:3px solid var(--ink);border-radius:3px;
-  padding:11px 16px 14px;cursor:pointer;box-shadow:inset 0 -5px 0 var(--d),inset 0 3px 0 rgba(255,255,255,.3),0 4px 0 var(--ink);text-shadow:2px 2px 0 rgba(0,0,0,.45);
-  transition:transform .07s,box-shadow .07s,filter .12s;display:inline-flex;align-items:center;justify-content:center;gap:8px}
-.pbtn:hover:not(:disabled){filter:brightness(1.12);transform:translateY(-1px);box-shadow:inset 0 -5px 0 var(--d),inset 0 3px 0 rgba(255,255,255,.3),0 5px 0 var(--ink)}
-.pbtn:active:not(:disabled){transform:translateY(4px);box-shadow:inset 0 -2px 0 var(--d),inset 0 2px 0 rgba(255,255,255,.2),0 0 0 var(--ink)}
-.pbtn.pbtn:disabled{--c:#57527a;--d:#3a3658;color:#9e98c2;text-shadow:none;cursor:not-allowed}
-.pbtn.gold{--c:#f0a91c;--d:#a86d08}.pbtn.green{--c:#2fc874;--d:#1a8048}.pbtn.red{--c:#f0414f;--d:#a01e2c}.pbtn.purple{--c:#9a5cf0;--d:#5e2fa8}.pbtn.grey{--c:#6e6890;--d:#48436a}.pbtn.teal{--c:#1fc7a6;--d:#0f7d68}
-.pbtn.sm{font-size:9px;padding:7px 9px 10px;gap:5px}
-.pbtn.sm img{width:14px;height:14px}
-.pbtn.big{font-size:16px;padding:16px 26px 19px}
-.tgl{width:54px;height:28px;border:3px solid var(--ink);border-radius:3px;background:#3a3555;position:relative;cursor:pointer;padding:0;box-shadow:inset 0 3px 0 rgba(0,0,0,.45);flex:none}
-.tgl i{position:absolute;top:3px;left:3px;width:16px;height:16px;background:#d9d4ee;border:2px solid var(--ink);transition:transform .16s cubic-bezier(.3,1.6,.5,1)}
-.tgl.on{background:var(--green)}.tgl.on i{transform:translateX(26px);background:#fff}
-
-/* ---------- status ---------- */
-#status-win{left:14px;top:14px;width:216px;height:404px;--bd:5.2s}
-.logo-sm{font-family:var(--px);font-size:17px;color:var(--gold);text-shadow:3px 3px 0 var(--ink);text-align:center;margin:2px 0 10px}
-.tut-ribbon{font-family:var(--px);font-size:7px;line-height:1.4;color:#fff;background:var(--purple);border:3px solid var(--ink);padding:5px;text-align:center;margin-bottom:8px}
-.tut-ribbon:empty{display:none}
-.two{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:9px}
-.stat{background:var(--ink);border-radius:6px;padding:6px;text-align:center}
-.stat b{font-family:var(--px);font-size:18px;color:#fff;font-weight:400}
-#level-display{font-size:12px;line-height:24px}
-.scorebox{position:relative;background:var(--ink);border:3px solid var(--blue);border-radius:8px;padding:8px;text-align:center;margin-bottom:9px}
-#score-display{font-family:var(--px);font-size:24px;color:#fff;text-shadow:3px 3px 0 #1f5a9a}
-.multbox{background:var(--red);border:3px solid var(--ink);border-radius:8px;padding:7px;text-align:center;margin-bottom:9px;box-shadow:inset 0 -4px 0 #a01e2c}
-.multbox .lbl{color:#ffd3d8}
-.multbox div{font-family:var(--px);font-size:20px;color:#fff;text-shadow:3px 3px 0 #7a1020}
-.coinbox{display:flex;align-items:center;justify-content:center;gap:8px;background:#3a2a05;border:3px solid var(--gold);border-radius:8px;padding:7px;font-family:var(--px);font-size:18px;color:var(--gold);text-shadow:3px 3px 0 var(--ink)}
-.coinbox img{width:22px;height:22px;animation:spinc 2.4s steps(8) infinite}
-@keyframes spinc{50%{transform:scaleX(.25)}}
-.optbox{background:var(--ink);border:3px solid var(--teal);border-radius:8px;padding:7px;margin-bottom:9px}
-.optbox b{font-family:var(--px);font-size:8px;color:var(--teal);font-weight:400;display:block;margin-bottom:5px}
-.optbox li{list-style:none;font-size:17px;line-height:1}
-.optbox .ok{color:var(--green)}.optbox .bad{color:var(--red);text-decoration:line-through}
-.st-big{font-family:var(--px);font-size:13px;color:#fff;text-align:center;margin:6px 0 12px;line-height:1.5}
-.st-row{display:flex;justify-content:space-between;align-items:center;background:var(--ink);border-radius:6px;padding:7px 9px;margin-bottom:7px;font-size:19px}
-.st-row b{font-family:var(--px);font-size:11px;font-weight:400;color:#fff}
-.st-note{font-size:17px;color:#a79fd0;text-align:center;line-height:1;margin-top:8px}
-
-/* ---------- items ---------- */
-#items-win{left:14px;top:432px;width:216px;height:354px;--bd:6.6s}
-#powerups-container{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;min-height:64px;margin-bottom:10px}
-.item{height:64px;background:var(--ink);border:3px solid var(--edge);border-radius:6px;position:relative;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:0;color:var(--cream)}
-.item:hover:not(.off){transform:translateY(-3px);border-color:var(--gold)}
-.item.off{opacity:.42;cursor:not-allowed}
-.item img{width:28px;height:28px}
-.item em{font-style:normal;font-size:15px;line-height:1}
-.item .cnt{position:absolute;top:-7px;right:-7px;background:var(--red);border:2px solid var(--ink);width:22px;height:22px;display:grid;place-items:center;font-family:var(--px);font-size:8px;color:#fff}
-.empty{grid-column:1/-1;text-align:center;font-size:17px;color:#7d75a8;line-height:1;align-self:center}
-.subhead{font-family:var(--px);font-size:7px;color:#d9b8ff;margin:4px 0 8px;display:flex;justify-content:space-between}
-#rj-slots{display:flex;gap:10px;justify-content:center}
-.rjslot{width:76px;height:106px;border:3px dashed #5a4a8a;border-radius:6px;display:grid;place-items:center;font-size:15px;color:#6e66a0;text-align:center;line-height:1;position:relative}
-.rjslot .rjcard{position:absolute;left:-3px;top:-3px;cursor:pointer;transition:transform .15s}
-.rjslot .rjcard:hover{transform:translateY(-6px) rotate(-3deg)}
-.rjslot .rjcard.used{filter:grayscale(1) brightness(.45);cursor:default;transform:none}
-
-/* ---------- RJ cards ---------- */
-.rjcard{--bg1:#22102e;--bg2:#0d0614;--bd:#e7c8ff;width:76px;height:106px;border-radius:7px;border:3px solid var(--bd);background:radial-gradient(circle at 50% 35%,var(--bg1),var(--bg2) 75%);
-  box-shadow:0 0 0 2px var(--ink),0 5px 0 2px rgba(0,0,0,.5),inset 0 0 14px rgba(0,0,0,.8);position:relative;overflow:hidden;color:var(--bd)}
-.rjcard::before{content:"";position:absolute;inset:4px;border:1px solid var(--bd);opacity:.35;border-radius:3px}
-.rjcard .art{position:absolute;left:50%;top:40%;width:46px;height:46px;transform:translate(-50%,-50%);filter:drop-shadow(0 0 6px var(--bd))}
-.rjcard .nm{position:absolute;left:4px;right:4px;bottom:7px;text-align:center;font-family:var(--px);font-size:5px;line-height:1.4;color:var(--bd)}
-.rjcard .rs{position:absolute;top:6px;left:7px;font-family:var(--math);font-style:italic;font-weight:800;font-size:13px}
-.rjcard.dark{--bg1:#000;--bg2:#000;--bd:#2a2440}
-.rjcard.dark .q{position:absolute;inset:0;display:grid;place-items:center;font-family:var(--px);font-size:26px;color:#2a2440}
-.rjcard.lg{width:92px;height:128px}.rjcard.lg .art{width:58px;height:58px}.rjcard.lg .nm{font-size:6px}
-#rj-zoom{z-index:72;background:rgba(5,2,12,.72)}
-#rj-zoom .rjbig{width:300px;height:420px;border-width:5px;border-radius:14px;cursor:pointer;animation:zoomin .45s cubic-bezier(.3,1.5,.5,1)}
-@keyframes zoomin{from{transform:scale(.25) translateY(400px) rotate(-12deg);opacity:0}}
-#rj-zoom.closing .rjbig{animation:zoomout .3s ease-in forwards}
-@keyframes zoomout{to{transform:scale(.25) translate(-1400px,800px) rotate(-20deg);opacity:0}}
-.rjbig .art{top:28%;width:140px;height:140px}
-.rjbig .nm{font-size:13px;bottom:auto;top:52%}
-.rjbig .rs{font-size:30px;top:12px;left:16px}
-.rjbig .ds{position:absolute;left:20px;right:20px;top:60%;font-size:21px;line-height:1.05;text-align:center;color:#f1ecff}
-.rjbig .play{position:absolute;bottom:14px;left:0;right:0;text-align:center;font-family:var(--px);font-size:9px;color:var(--gold);animation:pulse .8s infinite}
-.zoomhint{margin-top:16px;font-family:var(--px);font-size:9px;color:#a79fd0}
-@keyframes pulse{50%{opacity:.45}}
-
-/* ---------- enemy plate ---------- */
-#enemy-win{left:244px;top:14px;width:668px;--bd:6.1s}
-.enemy-grid{display:flex;justify-content:space-between;align-items:center;gap:14px;position:relative}
-#boss-warning-bg{position:absolute;inset:0;background:repeating-linear-gradient(45deg,rgba(255,76,91,.22) 0 14px,transparent 14px 28px);background-size:40px 40px;animation:stripes 1s linear infinite;pointer-events:none}
-@keyframes stripes{to{background-position:40px 0}}
-.elabel{font-family:var(--px);font-size:8px;color:var(--red);display:flex;gap:6px;align-items:center;margin-bottom:6px}
-.badge{font-family:var(--px);font-size:7px;color:#fff;padding:3px 6px;border:2px solid var(--ink);display:inline-flex;align-items:center;gap:4px}
-.badge img{width:11px;height:11px}
-#explosive-badge{background:var(--red)}#timed-badge{background:#e8a317;color:var(--ink)}#diffused-badge{background:var(--green);color:var(--ink)}
-#function-display,.math{font-family:var(--math);font-style:italic;font-weight:800;font-variation-settings:"opsz" 72}
-#function-display{font-size:40px;line-height:1.05;color:#fff;text-shadow:0 3px 0 var(--ink);letter-spacing:.5px}
-#function-display sup,.math sup{font-size:.58em;font-weight:600}
-.hpwrap{width:230px}
-.hptxt{display:flex;justify-content:space-between;font-family:var(--px);font-size:8px;margin-bottom:5px;color:#c9c2e8}
-.hpbar{height:20px;background:var(--ink);border:3px solid #000;border-radius:4px;overflow:hidden;position:relative}
-#hp-bar{height:100%;background:linear-gradient(#ff7a86,var(--red) 50%,#c2283a);transition:width .45s cubic-bezier(.3,1.3,.5,1)}
-.hpbar::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 9px,rgba(0,0,0,.35) 9px 11px)}
-#hp-fat{position:absolute;top:0;bottom:0;left:0;background:rgba(255,210,63,.35);border-right:2px solid var(--gold);z-index:2}
-#timer-container{margin-top:6px;display:flex;align-items:center;gap:6px;color:var(--red);font-family:var(--px);font-size:11px;justify-content:flex-end}
-#timer-container img{width:14px;height:14px}
-#timer-container.frozen{color:var(--teal)}
-#enemy-win.hit{animation:hit .3s}
-@keyframes hit{25%{transform:translate(-5px,3px);filter:brightness(1.7)}60%{transform:translate(5px,-2px)}}
-.blink-anim-fast{animation:blink .5s steps(1) infinite}@keyframes blink{50%{visibility:hidden}}
-
-/* ---------- graph ---------- */
-#graph-win{left:244px;top:128px;width:668px;--bd:7s}
-#graph-wrap{position:relative;height:372px;background:#0a0618;cursor:move;overflow:hidden;border-top:3px solid var(--ink)}
-#graph-canvas{display:block;width:100%;height:100%}
-#math-feedback{position:absolute;top:10px;right:10px;pointer-events:none;transition:opacity .3s;opacity:0}
-.gbox{background:rgba(18,13,30,.92);border:3px solid var(--blue);border-radius:6px;padding:6px 10px;text-align:right}
-#antideriv-display{font-size:26px;color:var(--blue)}
-.ghint{position:absolute;bottom:6px;left:10px;font-size:16px;color:#6e66a0;pointer-events:none}
-#fog{position:absolute;inset:0;display:grid;place-items:center;background:repeating-linear-gradient(0deg,#1a1430 0 3px,#14102a 3px 6px);font-family:var(--px);font-size:14px;color:#6e66a0}
-.explode-anim{animation:explode .8s ease-in-out forwards}
-@keyframes explode{40%{transform:scale(.85);filter:brightness(.5) hue-rotate(90deg)}100%{transform:scale(2.4);opacity:0;filter:brightness(10) blur(10px)}}
-
-/* ---------- console (thin) ---------- */
-#console-win{left:926px;top:14px;width:340px;--bd:5.6s}
-.int-row{display:flex;align-items:center;justify-content:center;gap:10px;padding:2px 0 8px}
-.int-sign{font-family:var(--math);font-style:italic;font-weight:600;font-size:118px;line-height:.9;color:var(--gold);text-shadow:4px 4px 0 var(--ink);position:relative;top:-4px}
-.slots{display:flex;flex-direction:column;gap:12px}
-.slot{width:64px;height:88px;border:3px dashed #6a5fa0;border-radius:7px;background:rgba(18,13,30,.7);position:relative;cursor:pointer;display:grid;place-items:center;transition:transform .15s,border-color .15s,background .15s}
-.slot .ph{font-family:var(--math);font-style:italic;font-weight:800;font-size:26px;color:#6a5fa0;pointer-events:none}
-.slot:hover,.slot.armed{border-color:var(--gold)}
-.slot.armed{background:rgba(255,210,63,.12);animation:armp .7s infinite alternate}
-@keyframes armp{to{box-shadow:0 0 16px rgba(255,210,63,.5)}}
-.slot.drag-over{border-color:var(--green);background:rgba(61,220,132,.25);transform:scale(1.1) rotate(-2deg)}
-.slot.filled{border-color:transparent;background:transparent}
-.slot.hinted .mface{box-shadow:0 0 0 3px var(--gold),0 0 22px var(--gold)}
-.mface{position:absolute;inset:-3px;border-radius:7px;background:linear-gradient(155deg,#fffaf0,#f2e5c4 70%,#e2cf9f);border:3px solid var(--ink);box-shadow:inset 0 0 0 2px var(--acc);display:grid;place-items:center;pointer-events:none;animation:slam .22s cubic-bezier(.3,1.8,.5,1)}
-@keyframes slam{from{transform:scale(1.4) rotate(8deg);opacity:0}}
-.mface .n{font-family:var(--px);font-size:28px;color:var(--acc);text-shadow:2px 2px 0 rgba(18,13,30,.85)}
-.mface .c{position:absolute;top:4px;left:5px;font-family:var(--px);font-size:8px;color:var(--ink)}
-.mface.jk{background:linear-gradient(160deg,#173a35,#0c1f1c);border-color:var(--teal);box-shadow:0 0 0 2px var(--ink),inset 0 0 12px rgba(46,230,192,.35)}
-.mface.jk .n{color:var(--teal)}.mface.jk .c{color:var(--teal)}
-.mface.jk img{position:absolute;top:4px;right:4px;width:16px;height:16px}
-.mface.ph{background:linear-gradient(160deg,#3a2408,#1a1004);border-color:#ffd9a8}.mface.ph .n{color:#ffd9a8}.mface.ph .c{color:#ffd9a8}
-.fxdx{font-size:30px;color:#c9c2e8}
-.evalbox{background:var(--ink);border:3px solid #000;border-radius:6px;padding:7px;text-align:center;box-shadow:inset 0 3px 8px rgba(0,0,0,.7)}
-#calculation-preview{font-size:24px;color:#fff;line-height:1.1}
-#calculation-preview .math{font-size:20px}
-#hint-indicator{font-family:var(--px);font-size:6px;color:var(--green)}
-#validation-msg{height:18px;text-align:center;color:var(--red);font-size:17px;line-height:18px}
-.calcrow{display:flex;gap:8px;align-items:center;margin-bottom:10px}
-.calcrow .uf{flex:1;font-size:17px;color:#a79fd0;line-height:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.calcrow .uf .math{color:var(--teal);font-size:17px}
-#btn-integrate{width:100%;font-size:15px;padding:13px 10px 16px;letter-spacing:2px}
-.logbox{margin-top:10px;background:var(--ink);border-left:5px solid var(--purple);border-radius:4px;padding:6px 8px;min-height:50px;display:flex;align-items:center;justify-content:center;text-align:center;font-size:19px;color:#c9c2e8;line-height:1.05}
-#brainpower-indicator{display:flex;justify-content:center;gap:8px;align-items:center;font-family:var(--px);font-size:7px;color:#fff;background:var(--purple);border:2px solid var(--ink);padding:4px;margin-bottom:6px}
-#brainpower-indicator img{width:12px;height:12px}
-
-/* ---------- FTOC calculator ---------- */
-#calc-win{left:568px;top:128px;width:346px;z-index:30;animation:calcin .3s cubic-bezier(.3,1.5,.5,1)}
-@keyframes calcin{from{transform:translateX(60px) scale(.9);opacity:0}}
-.calc-disp{background:#0c1f1c;border:3px solid var(--ink);border-radius:6px;padding:8px 10px;min-height:62px;box-shadow:inset 0 0 18px rgba(46,230,192,.18)}
-.calc-disp .pre{font-family:var(--px);font-size:7px;color:#6fbfae}
-#calc-expr{font-size:28px;color:var(--teal);min-height:34px;word-break:break-all;line-height:1.15}
-#calc-expr .cur{display:inline-block;width:3px;height:26px;background:var(--teal);vertical-align:middle;animation:blink 1s steps(1) infinite;margin-left:2px}
-#calc-msg{font-size:17px;height:20px;color:#a79fd0;margin:4px 0 6px}
-.keys{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
-.key{height:38px;border:3px solid var(--ink);border-radius:3px;background:#e9e4f7;color:var(--ink);font-family:var(--math);font-style:italic;font-weight:800;font-size:19px;cursor:pointer;
-  box-shadow:inset 0 -4px 0 #b3abd0,0 3px 0 var(--ink);padding:0}
-.key:active{transform:translateY(3px);box-shadow:inset 0 -1px 0 #b3abd0,0 0 0 var(--ink)}
-.key.num{font-family:var(--px);font-style:normal;font-weight:400;font-size:13px}
-.key.op{background:#8f86c4;color:#fff;box-shadow:inset 0 -4px 0 #5e5590,0 3px 0 var(--ink)}
-.key.fn{background:var(--red);color:#fff;font-family:var(--px);font-style:normal;font-weight:400;font-size:9px;box-shadow:inset 0 -4px 0 #a01e2c,0 3px 0 var(--ink)}
-.key.ok{background:var(--teal);color:var(--ink);font-family:var(--px);font-style:normal;font-weight:400;font-size:10px;box-shadow:inset 0 -4px 0 #0f7d68,0 3px 0 var(--ink)}
-
-/* ---------- hand ---------- */
-#hand-layer{position:absolute;left:244px;right:0;bottom:0;height:230px;z-index:35;pointer-events:none}
-#hand-container{position:absolute;inset:0}
-.card{position:absolute;left:50%;bottom:4px;width:92px;height:128px;margin-left:-46px;pointer-events:auto;cursor:grab;
-  transform:translate(var(--x,0),var(--y,0)) rotate(var(--r,0deg));transform-origin:50% 190%;transition:transform .35s cubic-bezier(.3,1.35,.5,1)}
-.card:hover,.card.selected{z-index:200!important}
-.card.dragging{opacity:.3}
-.card.flying{visibility:hidden}
-.card.dealing{animation:deal .6s cubic-bezier(.2,.9,.3,1.15) backwards}
-@keyframes deal{from{transform:translate(560px,-420px) rotate(90deg) scale(.4);opacity:0}}
-.card.discard{pointer-events:none;animation:disc .4s ease-in forwards}
-@keyframes disc{to{transform:translate(-560px,260px) rotate(-80deg) scale(.4);opacity:0}}
-.face{position:absolute;inset:0;border-radius:8px;background:linear-gradient(155deg,#fffaf0,#f2e5c4 70%,#e2cf9f);border:4px solid var(--ink);
-  box-shadow:0 5px 0 rgba(0,0,0,.45),inset 0 0 0 3px var(--acc,#4aa8ff);transition:transform .2s cubic-bezier(.3,1.8,.5,1),box-shadow .2s,filter .2s;overflow:hidden}
-.card:hover .face{transform:translateY(-50px) rotate(calc(var(--r,0deg) * -1)) scale(1.15) perspective(380px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));
-  box-shadow:0 16px 0 rgba(0,0,0,.3),inset 0 0 0 3px var(--acc,#4aa8ff),0 0 24px var(--acc,#4aa8ff)}
-.card.selected .face,.card.selected:hover .face{transform:translateY(-78px) rotate(calc(var(--r,0deg) * -1)) scale(1.3);filter:brightness(1.12) saturate(1.2);
-  box-shadow:0 22px 0 rgba(0,0,0,.3),0 0 0 4px #fff,0 0 0 7px var(--ink),0 0 40px 8px var(--acc,#4aa8ff)}
-.face .num{position:absolute;inset:0;display:grid;place-items:center;font-family:var(--px);font-size:40px;color:var(--acc,#4aa8ff);text-shadow:3px 3px 0 rgba(18,13,30,.85)}
-.face .cn{position:absolute;font-family:var(--px);font-size:11px;color:var(--ink)}
-.face .tl{top:6px;left:7px}.face .br{bottom:6px;right:7px;transform:rotate(180deg)}
-.face .shine{position:absolute;inset:0;background:linear-gradient(115deg,transparent 35%,rgba(255,255,255,.65) 50%,transparent 65%);transform:translateX(-120%);pointer-events:none}
-.card:hover .shine{animation:shine .7s}
-@keyframes shine{to{transform:translateX(120%)}}
-.face.joker{background:linear-gradient(135deg,#f6e8ff,#d6b4ff 40%,#8fe1ff 60%,#ffd1f4);background-size:250% 250%;animation:holo 3s linear infinite;--acc:#7a3fd1}
-@keyframes holo{to{background-position:100% 100%}}
-.face.joker .jimg{position:absolute;left:50%;top:50%;width:54px;height:54px;transform:translate(-50%,-50%)}
-.face.joker .cn{font-size:6px}
-.card.hinted .face{box-shadow:0 5px 0 rgba(0,0,0,.45),0 0 0 4px var(--gold),0 0 28px var(--gold)}
-.flyer{position:fixed;left:0;top:0;width:92px;height:128px;z-index:500;pointer-events:none;transform-origin:0 0}
-
-/* ---------- hub ---------- */
-#hub-win{left:244px;top:14px;width:1022px;height:772px;display:flex;flex-direction:column;--bd:8s}
-#hub-win>.win-body{flex:1;display:flex;gap:10px;min-height:0;padding:10px}
-.pane{position:relative;border:3px solid var(--ink);border-radius:8px;background:rgba(18,13,30,.55);overflow:hidden;transition:flex-basis .45s cubic-bezier(.3,1.1,.5,1);display:flex;min-width:0}
-.pane .tab{width:52px;flex:none;background:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;cursor:pointer;color:var(--gold)}
-.pane .tab span{writing-mode:vertical-rl;font-family:var(--px);font-size:11px;letter-spacing:3px}
-.pane .tab img{width:26px;height:26px}
-.pane .tab:hover{background:#221a38}
-.pane .content{flex:1;padding:14px;overflow-y:auto;min-width:0}
-.pane.open{flex:1 1 100%}.pane.shut{flex:0 0 52px}
-.pane.open .tab{display:none}.pane.shut .content{display:none}
-.h2{font-family:var(--px);font-size:14px;color:var(--gold);text-shadow:3px 3px 0 var(--ink);margin:2px 0 12px}
-.h2 small{font-family:var(--vt);font-size:19px;color:#a79fd0;text-shadow:none;margin-left:10px}
-.blinds{display:flex;gap:12px;align-items:stretch}
-.blind{width:176px;background:linear-gradient(180deg,#3e3168,#271e45);border:3px solid var(--ink);border-radius:8px;box-shadow:0 5px 0 #0b0714;padding:10px;display:flex;flex-direction:column;gap:6px;position:relative}
-.blind.dim{opacity:.5}
-.blind.boss{background:linear-gradient(180deg,#6a1a2a,#2a0a12)}
-.blind.opt{background:linear-gradient(180deg,#14423b,#0b2420);border-color:var(--ink)}
-.blind .chip{width:64px;height:64px;margin:2px auto 2px;border-radius:50%;border:4px solid var(--ink);display:grid;place-items:center;font-family:var(--px);font-size:16px;color:#fff;text-shadow:2px 2px 0 var(--ink);box-shadow:0 4px 0 rgba(0,0,0,.5),inset 0 -6px 0 rgba(0,0,0,.25)}
-.blind .chip.spin{animation:chipspin 3s ease-in-out infinite}
-@keyframes chipspin{50%{transform:rotate(12deg) scale(1.05)}}
-.blind h4{margin:0;font-family:var(--px);font-size:9px;text-align:center;line-height:1.4;color:#fff}
-.blind .tag{font-family:var(--px);font-size:6px;text-align:center;color:#a79fd0}
-.det{background:rgba(0,0,0,.35);border-radius:5px;padding:6px 7px;font-size:16px;line-height:1.02;flex:1}
-.det b{display:block;font-family:var(--px);font-size:6px;color:var(--gold);margin:5px 0 3px;font-weight:400}
-.det b:first-child{margin-top:0}
-.det .mod{color:#ffb3bd}.det .gm{color:#b8ecff}.det .wc{color:#c8ffb3}
-.reward{font-family:var(--px);font-size:10px;color:var(--gold);text-align:center;display:flex;align-items:center;justify-content:center;gap:5px}
-.reward img{width:14px;height:14px}
-.vsep{width:3px;background:repeating-linear-gradient(180deg,#5a4a8a 0 8px,transparent 8px 14px);margin:0 4px}
-.shopgrid{display:flex;gap:14px;height:100%}
-.shopmain{flex:1;min-width:0}
-.shoprj{width:248px;flex:none;background:linear-gradient(180deg,#1a0f2e,#0c0616);border:3px solid #e7c8ff55;border-radius:8px;padding:10px;overflow-y:auto}
-#shop-items{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
-.shopcard{background:linear-gradient(#fffaf0,#efe0b8);color:var(--ink);border:3px solid var(--ink);border-radius:6px;padding:8px 6px;text-align:center;position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;box-shadow:0 5px 0 rgba(0,0,0,.5);transition:transform .15s}
-.shopcard:hover{transform:translateY(-6px) rotate(-1.5deg)}
-.shopcard>img{width:40px;height:40px}
-.shopcard b{font-family:var(--px);font-size:7px;font-weight:400;line-height:1.3;color:#5a2fa8}
-.shopcard p{margin:0 0 6px;font-size:16px;line-height:1;min-height:64px}
-.shopcard .pbtn{margin-top:auto}
-.own{position:absolute;top:-9px;left:-9px;background:var(--blue);color:#fff;border:2px solid var(--ink);font-family:var(--px);font-size:7px;padding:3px 4px}
-.packs{margin-top:16px}
-.pack{display:flex;align-items:center;gap:14px;background:linear-gradient(120deg,#5a2fa8,#b36bff,#5a2fa8);background-size:200% 100%;animation:holo 3s linear infinite;border:3px solid var(--ink);border-radius:8px;padding:10px 14px;box-shadow:0 5px 0 rgba(0,0,0,.5);margin-bottom:10px}
-.pack.fat{background:linear-gradient(120deg,#7a1020,#ff4c5b,#7a1020);background-size:200% 100%}
-.pack img.pi{width:44px;height:44px}
-.pack b{font-family:var(--px);font-size:10px;font-weight:400;color:#fff;text-shadow:2px 2px 0 var(--ink)}
-.pack p{margin:4px 0 0;font-size:18px;line-height:1;color:#f1e6ff}
-.pack .grow{flex:1}
-.none{font-size:18px;color:#7d75a8;text-align:center;padding:12px;border:3px dashed #3e3168;border-radius:8px}
-.rjoffer{display:flex;gap:10px;align-items:center;margin-bottom:12px}
-.rjoffer .meta{flex:1;font-size:16px;line-height:1}
-.rjoffer .meta b{font-family:var(--px);font-size:7px;font-weight:400;color:#e7c8ff;display:block;margin-bottom:6px;line-height:1.3}
-.coll-list{display:flex;flex-wrap:wrap;gap:10px}
-.coll-item{display:flex;flex-direction:column;align-items:center;gap:6px}
-.coll-item .rjcard{cursor:pointer}
-.eq{font-family:var(--px);font-size:6px;padding:3px 5px;border:2px solid var(--ink);background:#3a3555;color:#cfc8ee;cursor:pointer}
-.eq.on{background:var(--teal);color:var(--ink)}
-
-/* ---------- overlays ---------- */
-.screen{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column}
-.modal{z-index:66;background:rgba(5,2,12,.66)}
-.modal>.win{position:relative;animation:popin .4s cubic-bezier(.3,1.5,.5,1)}
-@keyframes popin{from{transform:translateY(60px) scale(.85);opacity:0}}
-#cashout .win{width:470px}
-.co-h{font-family:var(--px);font-size:18px;text-align:center;margin:4px 0 14px;text-shadow:3px 3px 0 var(--ink)}
-.co-line{display:flex;justify-content:space-between;align-items:center;background:var(--ink);border-radius:6px;padding:9px 12px;margin-bottom:8px;font-size:21px;opacity:0;transform:translateX(-30px);transition:all .3s cubic-bezier(.3,1.5,.5,1)}
-.co-line.show{opacity:1;transform:none}
-.co-line b{font-family:var(--px);font-size:14px;font-weight:400}
-.co-total{font-family:var(--px);font-size:26px;color:var(--gold);text-align:center;margin:12px 0 6px;display:flex;justify-content:center;align-items:center;gap:10px;text-shadow:3px 3px 0 var(--ink);opacity:0;transition:all .35s}
-.co-total.show{opacity:1;transform:scale(1.08)}
-.co-total img{width:30px;height:30px}
-.co-reason{text-align:center;font-size:22px;color:#ffb3bd;margin-bottom:10px}
-#joker-modal .jgrid,#trojan-modal .jgrid{display:grid;grid-template-columns:repeat(10,1fr);gap:6px;margin-bottom:12px}
-#joker-modal .jgrid{grid-template-columns:repeat(5,1fr)}
-.jgrid button{width:44px;height:54px;border-radius:4px;border:3px solid var(--ink);background:var(--cream);color:var(--ink);font-family:var(--px);font-size:16px;cursor:pointer;box-shadow:inset 0 -4px 0 #d8c9a0,0 3px 0 var(--ink)}
-.jgrid button:hover{transform:translateY(-4px);background:var(--teal)}
-.jgrid button.on{background:var(--gold)}
-.trow{display:flex;align-items:center;gap:10px}.trow span{font-family:var(--math);font-style:italic;font-weight:800;font-size:30px;width:28px}
-.linkbtn{background:none;border:0;color:#a79fd0;font-family:var(--px);font-size:9px;cursor:pointer;width:100%;padding:6px}
-.linkbtn:hover{color:#fff}
-#settings-modal{z-index:90}
-#joker-modal,#trojan-modal{z-index:97}
-.set-row{display:flex;justify-content:space-between;align-items:center;gap:14px;margin-bottom:14px}
-.set-row b{font-family:var(--px);font-size:9px;font-weight:400}
-.set-row small{display:block;font-size:17px;color:#a79fd0;line-height:1}
-#game-over-screen{z-index:85;background:radial-gradient(ellipse at center,rgba(40,0,10,.5),rgba(0,0,0,.88));gap:22px}
-#game-over-screen h1{font-family:var(--px);font-size:66px;margin:0;color:var(--red);text-shadow:6px 6px 0 var(--ink)}
-#death-reason{font-family:var(--px);font-size:11px;line-height:1.6;color:#fff;margin-bottom:14px;padding-bottom:12px;border-bottom:3px dashed var(--edge);text-align:center}
-#tooltip{position:absolute;z-index:450;pointer-events:none;width:230px;background:var(--cream);color:var(--ink);border:3px solid var(--ink);border-radius:6px;padding:8px 10px;box-shadow:0 5px 0 rgba(0,0,0,.5);font-size:18px;line-height:1}
-#tooltip b{display:block;font-family:var(--px);font-size:8px;font-weight:400;color:#5a2fa8;margin-bottom:6px;line-height:1.4}
-#tooltip i{display:block;font-style:normal;color:#7a6a40;margin-top:6px;font-size:16px}
-
-/* ---------- menu & collection ---------- */
-#menu-scene{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:20}
-#logo{display:flex;gap:2px;margin-top:-30px}
-#logo span{font-family:var(--px);font-size:82px;color:var(--gold);display:inline-block;animation:logo 1.8s ease-in-out infinite;animation-delay:calc(var(--i)*110ms);
-  text-shadow:0 6px 0 #c4861a,0 12px 0 var(--ink),6px 6px 0 var(--ink),-4px 0 0 var(--ink),4px 0 0 var(--ink),0 -4px 0 var(--ink)}
-#logo span:nth-child(3n+1){color:var(--red);text-shadow:0 6px 0 #a3202f,0 12px 0 var(--ink),6px 6px 0 var(--ink),-4px 0 0 var(--ink),4px 0 0 var(--ink),0 -4px 0 var(--ink)}
-#logo span:nth-child(3n+2){color:var(--blue);text-shadow:0 6px 0 #1f5a9a,0 12px 0 var(--ink),6px 6px 0 var(--ink),-4px 0 0 var(--ink),4px 0 0 var(--ink),0 -4px 0 var(--ink)}
-@keyframes logo{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-14px) rotate(2deg)}}
-.menu-sub{font-family:var(--math);font-style:italic;font-weight:600;font-size:30px;color:var(--cream);text-shadow:0 3px 0 var(--ink);margin:18px 0 0}
-#menu-fan{position:relative;width:600px;height:210px;margin:6px 0 0}
-#menu-fan .card{bottom:20px;pointer-events:auto;cursor:default}
-.menu-bar{display:flex;gap:16px;background:rgba(18,13,30,.82);border:4px solid var(--ink);border-radius:10px;padding:16px 18px;box-shadow:0 6px 0 #0b0714,inset 0 0 0 3px var(--edge)}
-.menu-bar .pbtn{min-width:150px}
-.credit{position:absolute;bottom:18px;font-size:18px;color:#c9c2e8;text-shadow:2px 2px 0 var(--ink)}
-#coll-scene{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;z-index:20}
-#coll-scene .win{position:relative;width:860px}
-#coll-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px 16px;margin:4px 0 14px}
-.cg{display:flex;gap:10px;align-items:center;background:rgba(18,13,30,.6);border-radius:6px;padding:8px}
-.cg .meta{font-size:18px;line-height:1.02;flex:1}
-.cg .meta b{font-family:var(--px);font-size:7px;font-weight:400;display:block;margin-bottom:5px;line-height:1.3;color:#e7c8ff}
-
-/* ---------- tutorial ---------- */
-#tutorial-bubble{position:absolute;z-index:95;width:320px;transition:left .45s cubic-bezier(.3,1.3,.5,1),top .45s cubic-bezier(.3,1.3,.5,1)}
-#tutorial-bubble .wrapin{display:flex;flex-direction:column;animation:popin .4s cubic-bezier(.3,1.5,.5,1)}
-#mascot{width:72px;height:72px;margin-left:auto;margin-right:14px;margin-bottom:-10px;position:relative;z-index:2;animation:mbounce 1s ease-in-out infinite}
-@keyframes mbounce{50%{transform:translateY(-8px) rotate(-4deg)}}
-.tut-b{position:relative;background:var(--cream);color:var(--ink);border:4px solid var(--ink);border-radius:10px;padding:12px 14px;box-shadow:0 6px 0 #0b0714,0 0 0 3px var(--gold)}
-.tut-b h3{margin:0 0 6px;font-family:var(--px);font-size:10px;color:#7a3fd1;line-height:1.4}
-.tut-b p{margin:0 0 10px;font-size:19px;line-height:1.03}
-.tut-b .math{font-size:17px}
-.tut-b .tstep{position:absolute;top:-12px;left:12px;font-family:var(--px);font-size:7px;background:var(--purple);color:#fff;border:3px solid var(--ink);padding:4px 6px}
-.tut-b .act{display:flex;justify-content:space-between;align-items:center;gap:8px}
-.tut-b .wait{font-family:var(--px);font-size:7px;color:#a01e2c;animation:pulse 1s infinite;line-height:1.4}
-.tut-glow{outline:4px solid var(--gold)!important;outline-offset:3px;animation:tglow .8s infinite alternate}
-@keyframes tglow{to{outline-color:#fff}}
-#tut-arrow{position:absolute;z-index:94;font-family:var(--px);font-size:22px;color:var(--gold);text-shadow:3px 3px 0 var(--ink);pointer-events:none;animation:arrow .55s infinite alternate}
-@keyframes arrow{to{transform:translateY(10px)}}
-
-/* ---------- banners & vfx ---------- */
-#banner-layer{position:absolute;inset:0;z-index:80;pointer-events:none;overflow:hidden}
-.banner{position:absolute;left:-10%;width:120%;top:50%;height:150px;margin-top:-75px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;
-  background:var(--bc,#3a6fd8);border-block:6px solid var(--ink);box-shadow:0 10px 0 rgba(0,0,0,.4);animation:bn 2s cubic-bezier(.2,.9,.25,1) forwards;transform:rotate(-3deg)}
-.banner.boss{background:repeating-linear-gradient(45deg,#b81c2c 0 20px,#8f1220 20px 40px)}
-.banner.opt{--bc:#127a68}
-.banner.win{--bc:#1f9a56;height:110px;margin-top:-55px}
-.banner.fail{--bc:#8f1220;height:110px;margin-top:-55px}
-.banner.toast{--bc:#5b3fa8;height:84px;margin-top:-250px;animation-duration:1.3s}
-@keyframes bn{0%{transform:translateX(-115%) rotate(-3deg)}16%{transform:translateX(0) rotate(-3deg) scaleY(1.1)}22%,82%{transform:translateX(0) rotate(-3deg)}100%{transform:translateX(115%) rotate(-3deg)}}
-.bt{font-family:var(--px);font-size:40px;color:#fff;text-shadow:5px 5px 0 var(--ink)}
-.toast .bt{font-size:22px}.win .bt,.fail .bt{font-size:32px}
-.bt span{display:inline-block;animation:letter .5s cubic-bezier(.3,1.8,.5,1) backwards;animation-delay:calc(var(--i)*45ms + .2s)}
-@keyframes letter{from{transform:translateY(-40px) scale(.3);opacity:0}}
-.bs{font-family:var(--px);font-size:10px;color:var(--cream);text-shadow:3px 3px 0 var(--ink)}
-.bs:empty{display:none}
-.particle{position:fixed!important;pointer-events:none;animation:rise 1.5s ease-out forwards;white-space:nowrap;font-family:var(--px)!important;font-size:22px!important;z-index:600;
-  text-shadow:3px 3px 0 #120d1e,-2px -2px 0 #120d1e,2px -2px 0 #120d1e,-2px 2px 0 #120d1e;transform-origin:center}
-@keyframes rise{0%{transform:translate(-50%,0) scale(.6);opacity:1}20%{transform:translate(-50%,-14px) scale(1.2)}100%{transform:translate(-50%,-90px) scale(1);opacity:0}}
-.shake{animation:shake .5s both}
-@keyframes shake{20%,80%{transform:translateX(3px)}40%,60%{transform:translateX(-4px)}}
-#flash-overlay{position:absolute;inset:0;pointer-events:none;z-index:88}
-.flash-red{animation:flashRed .5s ease-out forwards}
-@keyframes flashRed{10%{box-shadow:inset 0 0 120px 60px rgba(244,63,94,.55)}100%{box-shadow:inset 0 0 0 0 rgba(244,63,94,0)}}
-.flash-green{animation:flashGreen .5s ease-out forwards}
-@keyframes flashGreen{10%{box-shadow:inset 0 0 120px 60px rgba(52,211,153,.5)}100%{box-shadow:inset 0 0 0 0 rgba(52,211,153,0)}}
-.confetti{position:fixed;width:10px;height:10px;pointer-events:none;z-index:600;border:2px solid #120d1e}
-body.no-motion .win{animation:none}
-#status-win.compact .scorebox{padding:4px;margin-bottom:6px}#status-win.compact #score-display{font-size:18px}
-#status-win.compact .multbox{padding:4px;margin-bottom:6px}#status-win.compact .multbox div{font-size:16px}
-#status-win.compact .two{margin-bottom:6px}#status-win.compact .stat{padding:3px}#status-win.compact .stat b{font-size:14px}#status-win.compact #level-display{font-size:10px;line-height:16px}
-#status-win.compact .coinbox{padding:4px;font-size:15px}#status-win.compact .optbox{margin-bottom:6px;padding:5px}#status-win.compact .optbox li{font-size:15px}
-</style>
-</head>
-<body>
-<svg width="0" height="0" style="position:absolute">
-  <filter id="chroma" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
-    <feColorMatrix in="SourceGraphic" type="matrix" values="1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0" result="r"/>
-    <feOffset id="chr-r" in="r" dx="0" dy="0" result="ro"/>
-    <feColorMatrix in="SourceGraphic" type="matrix" values="0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 1 0" result="g"/>
-    <feColorMatrix in="SourceGraphic" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0 0 1 0" result="b"/>
-    <feOffset id="chr-b" in="b" dx="0" dy="0" result="bo"/>
-    <feBlend mode="screen" in="ro" in2="g" result="rg"/>
-    <feBlend mode="screen" in="rg" in2="bo"/>
-  </filter>
-</svg>
-<div id="app-scaler" class="curved" data-scene="menu">
- <div id="screen">
-  <canvas id="bg"></canvas><canvas id="fx"></canvas>
-
-  <!-- ===== MAIN MENU ===== -->
-  <div id="menu-scene" class="sc-menu">
-    <div id="logo"></div>
-    <div class="menu-sub">the calculus roguelike</div>
-    <div id="menu-fan"></div>
-    <div class="menu-bar">
-      <button class="pbtn big" onclick="game.startRun()">PLAY</button>
-      <button class="pbtn big purple" onclick="TUT.start()">TUTORIAL</button>
-      <button class="pbtn big teal" onclick="game.openCollection()" id="btn-coll">COLLECTION</button>
-      <button class="pbtn big gold" onclick="game.toggleSettings()">OPTIONS</button>
-    </div>
-    <div class="credit">Made by Rohan Inampudi</div>
-  </div>
-
-  <!-- ===== COLLECTION ===== -->
-  <div id="coll-scene" class="sc-coll">
-    <div class="win"><div class="win-title"><span>RIEMANN'S JOKERS DISCOVERED</span><span id="coll-count">0/8</span></div>
-      <div class="win-body" style="padding:18px"><div id="coll-grid"></div>
-      <div style="text-align:center"><button class="pbtn" onclick="game.setScene('menu')">BACK</button></div></div></div>
-  </div>
-
-  <!-- ===== STATUS (game + hub) ===== -->
-  <div id="status-win" class="win sc-play">
-    <div class="win-title"><span id="status-title">STATUS</span><button class="ibtn" onclick="game.toggleSettings()" title="Settings"><img data-spr="gear"></button></div>
-    <div class="win-body">
-      <div id="st-game">
-        <div class="logo-sm" id="st-logo">INTEGREAT!</div>
-        <div class="tut-ribbon" id="tutorial-msg"></div>
-        <div id="st-opt" class="optbox hidden"></div>
-        <div class="two"><div class="stat"><span class="lbl">ROUND</span><b id="round-display">1</b></div><div class="stat"><span class="lbl">LEVEL</span><b id="level-display">1/5</b></div></div>
-        <div class="scorebox" id="score-box"><span class="lbl" style="color:var(--blue)">ROUND SCORE</span><div id="score-display">0</div></div>
-        <div class="multbox" id="mult-box"><span class="lbl">MULT</span><div>x<span id="mult-display">1.0</span></div></div>
-        <div class="coinbox"><img data-spr="coin"><span id="coins-display">0</span></div>
-      </div>
-      <div id="st-hub" class="hidden"></div>
-    </div>
-  </div>
-
-  <!-- ===== ITEMS ===== -->
-  <div id="items-win" class="win sc-play">
-    <div class="win-title"><span>ITEMS</span></div>
-    <div class="win-body">
-      <div id="powerups-container"></div>
-      <div class="subhead"><span>RIEMANN'S JOKERS</span><span id="rj-eq-count">0/2</span></div>
-      <div id="rj-slots"></div>
-    </div>
-  </div>
-
-  <!-- ===== GAME WINDOWS ===== -->
-  <div id="enemy-win" class="win sc-game">
-    <div id="boss-warning-bg" class="hidden"></div>
-    <div class="win-body" style="padding:12px 16px">
-      <div class="enemy-grid">
-        <div>
-          <div class="elabel">ENEMY FUNCTION
-            <span id="explosive-badge" class="badge hidden"><img data-spr="bomb">EXPLOSIVE</span>
-            <span id="diffused-badge" class="badge hidden">DIFFUSED</span>
-            <span id="timed-badge" class="badge hidden"><img data-spr="clock">TIMED</span>
+          <!-- ===== MAIN MENU ===== -->
+          <div id="menu-scene" class="sc-menu">
+            <div id="logo"></div>
+            <div class="menu-sub">the calculus roguelike</div>
+            <div id="menu-fan"></div>
+            <div class="menu-bar">
+              <button class="pbtn big" onclick="game.startRun()">PLAY</button>
+              <button class="pbtn big purple" onclick="TUT.start()">TUTORIAL</button>
+              <button class="pbtn big teal" onclick="game.openCollection()" id="btn-coll">COLLECTION</button>
+              <button class="pbtn big gold" onclick="game.toggleSettings()">OPTIONS</button>
+            </div>
+            <div id="mode-box"></div>
+            <div class="credit">Made by Rohan Inampudi</div>
           </div>
-          <div id="function-display">f(x) = ?</div>
+
+          <!-- ===== COLLECTION ===== -->
+          <div id="coll-scene" class="sc-coll">
+            <div class="win">
+              <div class="win-title"><span>RIEMANN'S JOKERS DISCOVERED</span><span id="coll-count">0/8</span></div>
+              <div class="win-body" style="padding: 18px">
+                <div id="coll-grid"></div>
+                <div class="pager">
+                  <button class="pbtn sm purple" id="pg-prev" onclick="game.collPage(-1)">◀</button><span class="pg" id="coll-page">PAGE 1/2</span
+                  ><button class="pbtn sm purple" id="pg-next" onclick="game.collPage(1)">▶</button
+                  ><button class="pbtn" style="margin-left: 26px" onclick="game.setScene('menu')">BACK</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- ===== STATUS (game + hub) ===== -->
+          <div id="status-win" class="win sc-play">
+            <div class="win-title">
+              <span id="status-title">STATUS</span
+              ><button
+                class="ibtn"
+                onclick="game.toggleSettings()"
+                data-tip="OPTIONS|Difficulty, sound, screen effects, and leaving the run."
+                aria-label="Options"
+              >
+                <img data-spr="gear" />
+              </button>
+            </div>
+            <div class="win-body">
+              <div id="st-game">
+                <div class="logo-sm" id="st-logo">INTEGREAT!</div>
+                <div class="tut-ribbon" id="tutorial-msg"></div>
+                <div id="st-opt" class="optbox hidden"></div>
+                <div class="two">
+                  <div class="stat"><span class="lbl">ROUND</span><b id="round-display">1</b></div>
+                  <div class="stat"><span class="lbl">LEVEL</span><b id="level-display">1/5</b></div>
+                </div>
+                <div class="scorebox" id="score-box">
+                  <span class="lbl" id="score-lbl" style="color: var(--blue)">ROUND SCORE</span>
+                  <div id="score-display">0</div>
+                </div>
+                <div class="multbox" id="mult-box">
+                  <span class="lbl">MULT</span>
+                  <div>x<span id="mult-display">1.0</span></div>
+                </div>
+                <div class="purse">
+                  <div class="coinbox"><img data-spr="coin" /><span id="coins-display">0</span></div>
+                  <div class="coinbox gembox"><img data-spr="gem" /><span id="gems-display">0</span></div>
+                </div>
+              </div>
+              <div id="st-hub" class="hidden"></div>
+            </div>
+          </div>
+
+          <!-- ===== ITEMS ===== -->
+          <div id="items-win" class="win sc-play">
+            <div class="win-title"><span>ITEMS</span></div>
+            <div class="win-body">
+              <div id="powerups-container"></div>
+              <div class="subhead"><span>RIEMANN'S JOKERS</span><span id="rj-eq-count">0/2</span></div>
+              <div id="rj-slots"></div>
+            </div>
+          </div>
+
+          <!-- ===== GAME WINDOWS ===== -->
+          <div id="enemy-win" class="win sc-game">
+            <div id="boss-warning-bg" class="hidden"></div>
+            <canvas id="enemy-fx" width="167" height="31"></canvas>
+            <div class="win-body" style="padding: 12px 16px">
+              <div class="elabel"><span id="emods"></span><span id="method-tag"></span><span id="values-tag"></span></div>
+              <div class="enemy-grid">
+                <div>
+                  <div id="function-display"><span id="fn-inner">f(x) = ?</span></div>
+                </div>
+                <div class="hpwrap">
+                  <div class="hptxt"><span id="hp-lbl">ENEMY HP</span><span id="hp-text">0/0</span></div>
+                  <div class="hpbar">
+                    <div id="hp-fat" class="hidden"></div>
+                    <div id="hp-ghost"></div>
+                    <div id="hp-bar" style="width: 100%"></div>
+                  </div>
+                  <div id="hp-extra">
+                    <span id="armor-tag" class="hidden" data-tip="ARMOR|Attacks below this value bounce off."
+                      ><img data-spr="shield" /><span id="armor-val"></span></span
+                    ><span id="thief-tag" class="hidden" data-tip="STOLEN COINS|A Perfect Kill returns them, plus 3."
+                      ><img data-spr="mask" /><span id="thief-val"></span></span
+                    ><span id="heal-tag" class="hidden" data-tip="HEALER|How much it heals, and when. It only heals once it is hurt."
+                      ><img data-spr="heart" /><span id="heal-val"></span></span
+                    ><span
+                      id="morph-tag"
+                      class="hidden"
+                      data-tip="TRANSFORMER|Which of its functions this is. It moves to the next one after every attack."
+                      ><img data-spr="morph" /><span id="morph-val"></span></span
+                    ><span id="freeze-tag" class="hidden"><img data-spr="snow" /><span></span></span>
+                    <div id="timer-container" class="hidden"><img data-spr="clock" /><span id="timer-display">00 sec</span></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div id="graph-win" class="win sc-game">
+            <div class="win-title">
+              <span>GRAPH</span
+              ><button class="pbtn sm teal hidden" id="skip-btn" onclick="game.useSkip()">
+                <img data-spr="skip" />SKIP LEVEL <span id="skip-count"></span></button
+              ><button
+                class="ibtn"
+                id="graph-collapse"
+                onclick="game.toggleGraph()"
+                data-tip="GRAPH|Collapse or expand the graph."
+                aria-label="Collapse or expand the graph"
+              >
+                ▾
+              </button>
+            </div>
+            <div class="collapsible">
+              <div>
+                <div id="graph-wrap">
+                  <canvas id="graph-canvas"></canvas><canvas id="graph-fx"></canvas>
+                  <div id="yscale" data-tip="Y-AXIS SCALE|Drag to stretch or squash the y-axis. AUTO goes back to the automatic fit.">
+                    <span id="ys-val">×1.0</span>
+                    <div
+                      id="ys-track"
+                      role="slider"
+                      tabindex="0"
+                      aria-label="Y-axis scale"
+                      aria-orientation="vertical"
+                      aria-valuemin="0.1"
+                      aria-valuemax="10"
+                      aria-valuenow="1"
+                    >
+                      <i></i>
+                      <div id="ys-thumb"></div>
+                    </div>
+                    <button id="ys-auto" class="on">AUTO</button>
+                  </div>
+                  <div id="math-feedback">
+                    <div class="gbox">
+                      <span class="lbl" style="color: #8fb8ff">ANTIDERIVATIVE F(x)</span>
+                      <div id="antideriv-display" class="math">?</div>
+                    </div>
+                  </div>
+                  <div class="ghint">Scroll to zoom · drag to pan</div>
+                  <div id="fog" class="hidden">FOG OF INTEGRATION</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div id="console-win" class="win sc-game">
+            <div class="win-title"><span>INTEGRATION CONSOLE</span></div>
+            <div class="win-body">
+              <div class="int-row">
+                <div class="int-sign">∫</div>
+                <div class="slots">
+                  <div id="slot-b" class="slot" data-slot="b"><span class="ph">b</span></div>
+                  <div id="slot-a" class="slot" data-slot="a"><span class="ph">a</span></div>
+                </div>
+                <div class="fxdx math">f(x) dx</div>
+              </div>
+              <div id="fx-row"></div>
+              <div style="display: flex; justify-content: space-between">
+                <span class="lbl">EVALUATION (FTOC)</span><span id="hint-indicator"></span>
+              </div>
+              <div class="evalbox"><div id="calculation-preview">? − ? = ?</div></div>
+              <div id="validation-msg"></div>
+              <div class="calcrow">
+                <button class="pbtn sm teal" id="calc-btn" onclick="game.toggleCalc()"><img data-spr="calc" />FTOC CALC</button>
+                <div class="uf" id="user-f">No F(x) entered</div>
+              </div>
+              <button id="btn-integrate" class="pbtn green" data-quiet disabled>INTEGRATE!</button>
+              <div class="logbox"><div id="message-log">Drag or click cards to start integrating.</div></div>
+            </div>
+          </div>
+
+          <div id="calc-win" class="win hidden sc-game" style="--bd: 0s; animation-name: calcin">
+            <div class="win-title"><span>FTOC CALCULATOR</span><button class="ibtn" onclick="game.toggleCalc()">X</button></div>
+            <div class="win-body">
+              <div class="calc-disp">
+                <div class="pre">YOUR ANTIDERIVATIVE</div>
+                <div id="calc-expr" class="math"></div>
+              </div>
+              <div id="calc-msg">Type F(x), then press SET.</div>
+              <div class="keys" id="calc-keys"></div>
+            </div>
+          </div>
+
+          <div id="domain-fx" class="sc-game"></div>
+          <div id="hand-layer" class="sc-game"><div id="hand-container" class="hand"></div></div>
+
+          <!-- ===== HUB ===== -->
+          <div id="hub-win" class="win sc-hub">
+            <div class="win-title"><span id="hub-title">ROUND SELECT</span><span id="hub-coins"></span></div>
+            <div class="win-body">
+              <div id="pane-rounds" class="pane open">
+                <div class="tab" onclick="game.hubPane('rounds')"><img data-spr="flag" /><span>BLINDS</span></div>
+                <div class="content" id="hub-rounds"></div>
+              </div>
+              <div id="pane-shop" class="pane shut">
+                <div class="tab" id="shop-tab" onclick="game.hubPane('shop')"><img data-spr="coin" /><span>SHOP ▸</span></div>
+                <div class="content" id="hub-shop"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- ===== OVERLAYS ===== -->
+          <div id="flash-overlay"></div>
+          <div id="cashout" class="screen modal hidden">
+            <div class="win">
+              <div class="win-title"><span id="co-title">CASH OUT</span></div>
+              <div class="win-body" style="padding: 18px" id="co-body"></div>
+            </div>
+          </div>
+          <div id="rj-zoom" class="screen modal hidden" onclick="if (event.target === this) game.closeRJ();">
+            <div id="rj-zoom-card"></div>
+            <div class="zoomhint">CLICK THE CARD TO PLAY · CLICK OUTSIDE TO PUT IT BACK</div>
+          </div>
+          <div id="rj-table" class="screen modal hidden" onclick="if (event.target === this) game.closeRJTable();">
+            <div class="win" style="max-width: 900px">
+              <div class="win-title"><span>PLAY A RIEMANN'S JOKER</span><button class="ibtn" onclick="game.closeRJTable()">X</button></div>
+              <div class="win-body" style="padding: 16px">
+                <div class="st-note" style="margin: 0 0 14px">Pay the price to play one card. Once per level.</div>
+                <div id="rjt-list"></div>
+              </div>
+            </div>
+          </div>
+          <div id="joker-modal" class="screen modal hidden">
+            <div class="win">
+              <div class="win-title"><span>SET JOKER VALUE</span></div>
+              <div class="win-body" style="padding: 16px">
+                <div class="jgrid" id="joker-grid"></div>
+                <button class="linkbtn" onclick="game.cancelJoker()">CANCEL</button>
+              </div>
+            </div>
+          </div>
+          <div id="trojan-modal" class="screen modal hidden">
+            <div class="win">
+              <div class="win-title"><span>TROJAN HORSE: CHOOSE YOUR BOUNDS</span></div>
+              <div class="win-body" style="padding: 16px">
+                <div class="trow">
+                  <span>b</span>
+                  <div class="jgrid" id="tro-b"></div>
+                </div>
+                <div class="trow">
+                  <span>a</span>
+                  <div class="jgrid" id="tro-a"></div>
+                </div>
+                <div id="tro-msg" style="text-align: center; height: 22px; color: #ffb3bd"></div>
+                <div style="display: flex; justify-content: center; gap: 12px">
+                  <button class="pbtn sm grey" onclick="game.trojanCancel()">CANCEL</button
+                  ><button class="pbtn sm gold" onclick="game.trojanConfirm()">LOAD THE HORSE</button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div id="picker" class="screen modal hidden">
+            <div class="win" style="max-width: 980px">
+              <div class="win-title"><span id="pk-title">PACK</span></div>
+              <div class="win-body" style="padding: 16px">
+                <div id="pk-sub" style="text-align: center; margin-bottom: 12px; color: #c9c2e8"></div>
+                <div class="opts" id="pk-opts"></div>
+                <div style="text-align: center"><button class="pbtn green" id="pk-go" onclick="game.confirmPicker()">TAKE</button></div>
+              </div>
+            </div>
+          </div>
+          <div id="settings-modal" class="screen modal hidden">
+            <div class="win" style="width: 840px">
+              <div class="win-title"><span>OPTIONS</span><button class="ibtn" onclick="game.toggleSettings()">X</button></div>
+              <div class="win-body" style="padding: 18px" id="settings-body"></div>
+            </div>
+          </div>
+          <div id="game-over-screen" class="screen hidden">
+            <h1>GAME OVER</h1>
+            <div class="win" style="position: relative; min-width: 400px">
+              <div class="win-body" style="padding: 20px">
+                <div id="death-reason">Reason</div>
+                <div class="two">
+                  <div class="stat"><span class="lbl" id="fin-a">ROUND</span><b id="final-round">0</b></div>
+                  <div class="stat"><span class="lbl" id="fin-b">SCORE</span><b id="final-coins" style="color: var(--gold)">0</b></div>
+                </div>
+                <div id="fin-note"></div>
+              </div>
+            </div>
+            <div style="display: flex; gap: 14px">
+              <button class="pbtn big grey" onclick="game.toMenu()">MAIN MENU</button
+              ><button class="pbtn big" onclick="game.startRun()">TRY AGAIN</button>
+            </div>
+          </div>
+          <div id="tut-arrow" class="hidden">▼</div>
+          <div id="tutorial-bubble" class="hidden">
+            <div class="wrapin" id="tut-wrap">
+              <img id="mascot" data-spr="mascot" alt="" />
+              <div class="tut-b">
+                <div class="tstep" id="tut-step">1/1</div>
+                <h3 id="tut-title"></h3>
+                <p id="tut-body"></p>
+                <span id="tut-wait" class="wait"></span>
+                <div class="act">
+                  <button class="linkbtn" onclick="TUT.quit()">SKIP TUTORIAL</button
+                  ><button class="pbtn sm purple" id="tut-skipstep" onclick="TUT.skipStep()">SKIP STEP</button
+                  ><button class="pbtn sm green" id="tut-next" onclick="TUT.next()">NEXT</button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div id="tooltip" class="hidden"></div>
+          <div id="banner-layer"></div>
+          <div id="vfx"></div>
+          <div id="dev-badge" class="hidden">DEV MODE</div>
         </div>
-        <div class="hpwrap">
-          <div class="hptxt"><span>ENEMY HP</span><span id="hp-text">0/0</span></div>
-          <div class="hpbar"><div id="hp-fat" class="hidden"></div><div id="hp-bar" style="width:100%"></div></div>
-          <div id="timer-container" class="hidden"><img data-spr="clock"><span id="timer-display">00 sec</span></div>
+        <div id="crt">
+          <div id="crt-scan"></div>
+          <div id="crt-glow"></div>
+          <div id="crt-vig"></div>
+          <div id="crt-flick"></div>
+          <div id="crt-curve"></div>
         </div>
       </div>
     </div>
-  </div>
-
-  <div id="graph-win" class="win sc-game">
-    <div class="win-title"><span>GRAPH</span><button class="ibtn" id="graph-collapse" onclick="game.toggleGraph()" title="Collapse / expand">▾</button></div>
-    <div class="collapsible"><div>
-      <div id="graph-wrap">
-        <canvas id="graph-canvas"></canvas>
-        <div id="math-feedback"><div class="gbox"><span class="lbl" style="color:#8fb8ff">ANTIDERIVATIVE F(x)</span><div id="antideriv-display" class="math">?</div></div></div>
-        <div class="ghint">Scroll to zoom · drag to pan</div>
-        <div id="fog" class="hidden">FOG OF INTEGRATION</div>
-      </div>
-    </div></div>
-  </div>
-
-  <div id="console-win" class="win sc-game">
-    <div class="win-title"><span>INTEGRATION CONSOLE</span></div>
-    <div class="win-body">
-      <div class="int-row">
-        <div class="int-sign">∫</div>
-        <div class="slots">
-          <div id="slot-b" class="slot" data-slot="b"><span class="ph">b</span></div>
-          <div id="slot-a" class="slot" data-slot="a"><span class="ph">a</span></div>
-        </div>
-        <div class="fxdx math">f(x) dx</div>
-      </div>
-      <div id="brainpower-indicator" class="hidden"><img data-spr="brain">BRAINPOWER <span id="brainpower-timer">100 sec</span></div>
-      <div style="display:flex;justify-content:space-between"><span class="lbl">EVALUATION (FTOC)</span><span id="hint-indicator"></span></div>
-      <div class="evalbox"><div id="calculation-preview">? − ? = ?</div></div>
-      <div id="validation-msg"></div>
-      <div class="calcrow"><button class="pbtn sm teal" id="calc-btn" onclick="game.toggleCalc()"><img data-spr="calc">FTOC CALC</button><div class="uf" id="user-f">No F(x) entered</div></div>
-      <button id="btn-integrate" class="pbtn green" disabled>INTEGRATE!</button>
-      <div class="logbox"><div id="message-log">Drag or click cards to start integrating.</div></div>
-    </div>
-  </div>
-
-  <div id="calc-win" class="win hidden sc-game" style="--bd:0s;animation-name:calcin">
-    <div class="win-title"><span>FTOC CALCULATOR</span><button class="ibtn" onclick="game.toggleCalc()">X</button></div>
-    <div class="win-body">
-      <div class="calc-disp"><div class="pre">YOUR ANTIDERIVATIVE</div><div id="calc-expr" class="math"></div></div>
-      <div id="calc-msg">Type F(x), then press SET.</div>
-      <div class="keys" id="calc-keys"></div>
-    </div>
-  </div>
-
-  <div id="hand-layer" class="sc-game"><div id="hand-container"></div></div>
-
-  <!-- ===== HUB ===== -->
-  <div id="hub-win" class="win sc-hub">
-    <div class="win-title"><span id="hub-title">ROUND SELECT</span><span id="hub-coins"></span></div>
-    <div class="win-body">
-      <div id="pane-rounds" class="pane open">
-        <div class="tab" onclick="game.hubPane('rounds')"><img data-spr="flag"><span>BLINDS</span></div>
-        <div class="content" id="hub-rounds"></div>
-      </div>
-      <div id="pane-shop" class="pane shut">
-        <div class="tab" id="shop-tab" onclick="game.hubPane('shop')"><img data-spr="coin"><span>SHOP ▸</span></div>
-        <div class="content" id="hub-shop"></div>
-      </div>
-    </div>
-  </div>
-
-  <!-- ===== OVERLAYS ===== -->
-  <div id="flash-overlay"></div>
-  <div id="cashout" class="screen modal hidden"><div class="win"><div class="win-title"><span id="co-title">CASH OUT</span></div><div class="win-body" style="padding:18px" id="co-body"></div></div></div>
-  <div id="rj-zoom" class="screen modal hidden" onclick="if(event.target===this)game.closeRJ()"><div id="rj-zoom-card"></div><div class="zoomhint">CLICK THE CARD TO PLAY · CLICK OUTSIDE TO PUT IT BACK</div></div>
-  <div id="joker-modal" class="screen modal hidden"><div class="win"><div class="win-title"><span>SET JOKER VALUE</span></div><div class="win-body" style="padding:16px"><div class="jgrid" id="joker-grid"></div><button class="linkbtn" onclick="game.cancelJoker()">CANCEL</button></div></div></div>
-  <div id="trojan-modal" class="screen modal hidden"><div class="win"><div class="win-title"><span>TROJAN HORSE: CHOOSE YOUR BOUNDS</span></div><div class="win-body" style="padding:16px">
-    <div class="trow"><span>b</span><div class="jgrid" id="tro-b"></div></div><div class="trow"><span>a</span><div class="jgrid" id="tro-a"></div></div>
-    <div id="tro-msg" style="text-align:center;height:22px;color:#ffb3bd"></div>
-    <div style="display:flex;justify-content:center;gap:12px"><button class="pbtn sm grey" onclick="game.trojanCancel()">CANCEL</button><button class="pbtn sm gold" onclick="game.trojanConfirm()">LOAD THE HORSE</button></div></div></div></div>
-  <div id="settings-modal" class="screen modal hidden"><div class="win" style="width:420px"><div class="win-title"><span>OPTIONS</span><button class="ibtn" onclick="game.toggleSettings()">X</button></div><div class="win-body" style="padding:18px" id="settings-body"></div></div></div>
-  <div id="game-over-screen" class="screen hidden">
-    <h1>GAME OVER</h1>
-    <div class="win" style="position:relative;min-width:400px"><div class="win-body" style="padding:20px">
-      <div id="death-reason">Reason</div>
-      <div class="two"><div class="stat"><span class="lbl">ROUNDS</span><b id="final-round">0</b></div><div class="stat"><span class="lbl">COINS</span><b id="final-coins" style="color:var(--gold)">0</b></div></div>
-    </div></div>
-    <div style="display:flex;gap:14px"><button class="pbtn big grey" onclick="game.toMenu()">MAIN MENU</button><button class="pbtn big" onclick="game.startRun()">TRY AGAIN</button></div>
-  </div>
-  <div id="tut-arrow" class="hidden">▼</div>
-  <div id="tutorial-bubble" class="hidden"><div class="wrapin" id="tut-wrap">
-    <img id="mascot" data-spr="mascot" alt="">
-    <div class="tut-b"><div class="tstep" id="tut-step">1/1</div><h3 id="tut-title"></h3><p id="tut-body"></p>
-      <div class="act"><button class="linkbtn" style="width:auto;color:#7a6a9a" onclick="TUT.quit()">SKIP TUTORIAL</button><span id="tut-wait" class="wait"></span><button class="pbtn sm green" id="tut-next" onclick="TUT.next()">NEXT</button></div></div>
-  </div></div>
-  <div id="tooltip" class="hidden"></div>
-  <div id="banner-layer"></div>
- </div>
- <div id="crt"><div id="crt-scan"></div><div id="crt-glow"></div><div id="crt-vig"></div><div id="crt-flick"></div><div id="crt-curve"></div></div>
-</div>
-<script>
-/* =====================================================================
-   INTEGREAT!  ·  assets, background, screen effects
-   ===================================================================== */
-const $ = id => document.getElementById(id);
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-const rnd = n => Math.floor(Math.random() * n);
-const pick = arr => arr[rnd(arr.length)];
-const shuffle = arr => { for (let i = arr.length - 1; i > 0; i--) { const j = rnd(i + 1); [arr[i], arr[j]] = [arr[j], arr[i]]; } return arr; };
-
-// ---------- PIXEL SPRITES (drawn from text maps at load) ----------
-const PAL = {k:'#120d1e',y:'#ffd23f',Y:'#c4861a',w:'#fff4d6',r:'#ff4c5b',R:'#b5233a',b:'#4aa8ff',B:'#2a6fc4',g:'#3ddc84',G:'#1f9a56',
-  p:'#b36bff',P:'#7a3fd1',o:'#ff8a3d',c:'#7ee8ff',C:'#3fb6d6',e:'#9a93b8',E:'#5d5680',l:'#d9d4ee',n:'#c9893f',N:'#7a4a1c',t:'#2ee6c0',T:'#13917a',m:'#ffb3c7'};
-function makeSprite(rows, scale = 4) {
-  const W = Math.max(...rows.map(r => r.length));
-  const c = document.createElement('canvas'); c.width = (W + 2) * scale; c.height = (rows.length + 2) * scale;
-  const x = c.getContext('2d');
-  const solid = (i, j) => rows[j] && PAL[rows[j][i]];
-  // ink outline first, then colour
-  x.fillStyle = PAL.k;
-  rows.forEach((r, j) => [...r].forEach((ch, i) => { if (PAL[ch]) for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) if (Math.abs(dx) + Math.abs(dy) === 1 && !solid(i + dx, j + dy)) x.fillRect((i + 1 + dx) * scale, (j + 1 + dy) * scale, scale, scale); }));
-  rows.forEach((r, j) => [...r].forEach((ch, i) => { if (PAL[ch]) { x.fillStyle = PAL[ch]; x.fillRect((i + 1) * scale, (j + 1) * scale, scale, scale); } }));
-  return c.toDataURL();
-}
-const SPR_DEF = {
-  coin:["..yyyy..",".yywyyY.","yywyyyYY","ywyyYyYY","ywyyYyYY","yyyyYyYY",".yyyyYY.","..YYYY.."],
-  trash:["...ee...","eeeeeeee",".llllll.",".lElElE.",".lElElE.",".lElElE.",".lElElE.","..llll.."],
-  bulb:["..yyyy..",".yywyyy.","yywyyyyy","yyyyyyyy",".yyyyyy.","..yYYy..","..eEEe..","...EE..."],
-  snow:["...cc...","c..cc..c",".c.cc.c.","..cccc..","cccccccc","..cccc..",".c.cc.c.","c..cc..c"],
-  brain:[".pppppp.","ppPppPpp","pPppPppp","ppppPpPp","pPpPpppp","ppPppPpp",".pppppp.","...PP..."],
-  bolt:[".....yy.","....yy..","...yy...","..yyyyy.",".yyyyy..","...yy...","..yy....",".yy....."],
-  crown:["y..yy..y","yy.yy.yy","yyyyyyyy","yyyyyyyy","yrybyryb","yyyyyyyy","YYYYYYYY"],
-  bomb:["......yo",".....n..","..eee...",".eeeee..","eleeeeE.","eleeeeE.","eeeeeEE.",".eeeEE.."],
-  clock:[".eeeeee.","ewwwwwwe","ewwwkwwe","ewwwkwwe","ewwwkkwe","ewwwwwwe","ewwwwwwe",".eeeeee."],
-  gear:["...ee...",".eeeeee.",".eeEEee.","eeE..Eee","eeE..Eee",".eeEEee.",".eeeeee.","...ee..."],
-  calc:["tttttttt","tkkkkkkt","tkgggggt","tttttttt","twtwtwtt","tttttttt","twtwtwtt","tttttttt"],
-  flag:["k.......","krrrrr..","krrrrrr.","krrrrr..","krrr....","k.......","k.......","k......."],
-  skull:[".wwwwww.","wwwwwwww","wkkwwkkw","wkkwwkkw","wwwkkwww",".wwwwww.",".wkwkwk.",".wwwwww."],
-  piggy:["..mmmmm.",".mmmmmmm","mmkmmmmmr","mmmmmmmmm",".mmmmmmm.",".mm..mm.."],
-  joker:[".p......p.","pPp.pp.pPp","pPPppppPPp",".pppppppp.",".wwwwwwww.",".wkkwwkkw.",".wwwwwwww.",".wrwwwwrw.",".wwrrrrww.","..wwwwww.."],
-  mascot:["...kkkkkk...","..kkkkkkkk..","kkkkkkkkkkkk","..BBBBBBBB..",".bbbbbbbbbb.","bbwwwbbwwwbb","bbwkwbbwkwbb","bbwwwbbwwwbb","bbbbbbbbbbbb","bbbkbbbbkbbb","bbbbkkkkbbbb",".bbbbbbbbbb.","..BB....BB.."],
-  // ---- Riemann's Joker art ----
-  horse:["......nn..",".....nnnn.","....nnknnN","...nnnnnNN","..nnnN....",".nnnnnnnn.","nnNnnnnnnn","nnnnnnnnNn",".n.n..n.n.",".n.n..n.n.","kkkkkkkkkk",".k.k..k.k."],
-  defuse:["......y...","....nn.g..","..eeee.gg.",".eeeeee.g.","eleeeeeg..","eleeeegg..","eeeeegge..","eeeeeeEe..",".eeeeEE...","..eeee...."],
-  dice:["wwwwww....","wkwwkw....","wwwwww.lll","wkwwkw.lkl","wwwwww.lll",".......lll","...lllllkl","...lkllllll","...llllll.","...lklllkl","...llllll."],
-  rewind:["....c...c.","...cc..cc.","..ccc.ccc.",".ccccccccc","cccccccccc",".ccccccccc","..ccc.ccc.","...cc..cc.","....c...c."],
-  squeeze:["pp......pp","ppp....ppp",".ppp..ppp.","..pp..pp..","....ww....","....ww....","..pp..pp..",".ppp..ppp.","ppp....ppp","pp......pp"],
-  gift:["..y..y....","...yy.....","rrryyrrr..","rrryyrrr..","yyyyyyyy..","rrryyrrr..","rrryyrrr..","rrryyrrr..","RRRyyRRR.."],
-  plusc:["..........","...oo..ooo","...oo.oo..",".oooooo...",".ooooooo..","...oo.oo..","...oo..ooo",".........."],
-  parts:["......bb..",".....b..b.",".....b....","....bb....","....bb....","...bbb....","...bb.....","...bb.....","b..b......",".bb......."],
-};
-const SPR = {};
-Object.entries(SPR_DEF).forEach(([k, rows]) => SPR[k] = makeSprite(rows, ['mascot', 'joker'].includes(k) ? 6 : 4));
-function hydrateSprites(root = document) { root.querySelectorAll('img[data-spr]').forEach(i => { i.src = SPR[i.dataset.spr]; }); }
-
-// ---------- ANIMATED BACKGROUND (swirling paint shader) ----------
-const THEMES = {
-  menu:     [[0.90,0.22,0.30],[0.18,0.28,0.62],[0.07,0.05,0.16]],
-  normal:   [[0.22,0.45,0.88],[0.42,0.18,0.62],[0.06,0.05,0.17]],
-  explosive:[[0.92,0.28,0.30],[0.50,0.10,0.24],[0.10,0.03,0.08]],
-  boss:     [[0.98,0.14,0.20],[0.28,0.04,0.12],[0.05,0.01,0.04]],
-  timed:    [[0.98,0.68,0.16],[0.58,0.20,0.32],[0.12,0.05,0.08]],
-  hub:      [[0.22,0.78,0.46],[0.10,0.36,0.52],[0.03,0.10,0.12]],
-  opt:      [[0.10,0.82,0.70],[0.36,0.14,0.60],[0.03,0.06,0.10]],
-  coll:     [[0.70,0.40,1.00],[0.12,0.06,0.30],[0.03,0.02,0.07]],
-  dead:     [[0.52,0.52,0.58],[0.22,0.22,0.30],[0.04,0.04,0.07]],
-};
-const BG = {
-  target: THEMES.menu, cur: THEMES.menu.map(c => [...c]), pulse: 1.0, gl: null, t0: performance.now(),
-  setTheme(name) { const n = THEMES[name] || THEMES.normal; if (this.target !== n) { this.target = n; this.pulse = Math.max(this.pulse, .8); } },
-  init() {
-    const cv = $('bg'); cv.width = 640; cv.height = 400;
-    const gl = cv.getContext('webgl');
-    if (!gl) { $('app-scaler').classList.add('nogl'); cv.remove(); return; }
-    const vs = 'attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';
-    const fs = `precision highp float;uniform vec2 res;uniform float time;uniform float ease;uniform vec3 c1,c2,c3;
-    void main(){
-      vec2 uv=(floor(gl_FragCoord.xy/2.)*2.-0.5*res)/length(res);
-      float l=length(uv);float amount=0.4;
-      float ang=atan(uv.y,uv.x)+time*0.05+302.2-ease*20.*(amount*l+(1.-amount));
-      vec2 mid=(res/length(res))/2.;
-      uv=vec2(l*cos(ang)+mid.x,l*sin(ang)+mid.y)-mid;uv*=30.;
-      float sp=time*2.;vec2 uv2=vec2(uv.x+uv.y);
-      for(int i=0;i<5;i++){uv2+=sin(max(uv.x,uv.y))+uv;uv+=0.5*vec2(cos(5.1123314+0.353*uv2.y+sp*0.131121),sin(uv2.x-0.113*sp));uv-=1.0*cos(uv.x+uv.y)-1.0*sin(uv.x*0.711-uv.y);}
-      float contrast=1.7;float cm=(0.25*contrast+0.5*amount+1.2);
-      float pr=min(2.,max(0.,length(uv)*0.035*cm));
-      float a1=max(0.,1.-cm*abs(1.-pr));float a2=max(0.,1.-cm*abs(pr));float a3=1.-min(1.,a1+a2);
-      vec3 col=(0.3/contrast)*c1+(1.-0.3/contrast)*(c1*a1+c2*a2+c3*a3);
-      gl_FragColor=vec4(col,1.);}`;
-    const mk = (t, s) => { const sh = gl.createShader(t); gl.shaderSource(sh, s); gl.compileShader(sh); return sh; };
-    const pr = gl.createProgram(); gl.attachShader(pr, mk(gl.VERTEX_SHADER, vs)); gl.attachShader(pr, mk(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(pr);
-    if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) { $('app-scaler').classList.add('nogl'); cv.remove(); return; }
-    gl.useProgram(pr);
-    const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1,1,-1,-1,1,1,1]), gl.STATIC_DRAW);
-    const loc = gl.getAttribLocation(pr, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-    const u = n => gl.getUniformLocation(pr, n);
-    this.gl = gl; this.U = { res: u('res'), time: u('time'), ease: u('ease'), c1: u('c1'), c2: u('c2'), c3: u('c3') };
-    gl.viewport(0, 0, 640, 400);
-  },
-  frame(now) {
-    for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) this.cur[i][j] += (this.target[i][j] - this.cur[i][j]) * 0.04;
-    this.pulse *= 0.965;
-    if (!this.gl) return;
-    const g = this.gl, U = this.U;
-    g.uniform2f(U.res, 640, 400); g.uniform1f(U.time, ((now - this.t0) / 1000) % 600);
-    g.uniform1f(U.ease, 0.5 + this.pulse * 0.9);
-    g.uniform3fv(U.c1, this.cur[0]); g.uniform3fv(U.c2, this.cur[1]); g.uniform3fv(U.c3, this.cur[2]);
-    g.drawArrays(g.TRIANGLE_STRIP, 0, 4);
-  }
-};
-
-// floating math glyphs drifting over the paint
-const MOTES = { init() {
-  const c = $('fx'); c.width = 640; c.height = 400; this.x = c.getContext('2d');
-  const G = ['∫','π','Σ','dx','0','1','2','3','4','5','6','7','e','∞','Δ','f','x²'];
-  this.m = Array.from({length: 26}, () => ({x: Math.random()*640, y: Math.random()*400, v: .12+Math.random()*.35, g: pick(G), s: Math.random()<.3?16:8, a: .06+Math.random()*.12, ph: Math.random()*6}));
-}, frame(t) {
-  const x = this.x; x.clearRect(0, 0, 640, 400); x.textBaseline = 'top'; x.fillStyle = '#fff4d6';
-  this.m.forEach(m => { m.y -= m.v; m.x += Math.sin(t/1500 + m.ph) * .25; if (m.y < -20) { m.y = 410; m.x = Math.random()*640; }
-    x.globalAlpha = m.a; x.font = `${m.s}px "Press Start 2P", monospace`; x.fillText(m.g, m.x|0, m.y|0); });
-  x.globalAlpha = 1;
-}};
-
-// ---------- SCREEN FX: shake, chromatic aberration, analog jitter ----------
-const FX = {
-  shakeEnd: 0, shakeI: 0, shakeDur: 1, chroma: 0, jitFrames: 0, jx: 0, filterOn: false,
-  shake(intensity, ms) { this.shakeI = Math.max(intensity * 0.55, this.shakeI * (performance.now() < this.shakeEnd ? 1 : 0)); this.shakeDur = ms; this.shakeEnd = performance.now() + ms; },
-  pulse(s) { this.chroma = Math.max(this.chroma, s); },
-  frame(t) {
-    const scr = $('screen');
-    let sx = 0, sy = 0;
-    if (t < this.shakeEnd) { const k = (this.shakeEnd - t) / this.shakeDur; sx = (Math.random() - .5) * this.shakeI * k; sy = (Math.random() - .5) * this.shakeI * k; }
-    else this.shakeI = 0;
-    if (game && game.settings.jitter) {
-      if (this.jitFrames > 0) this.jitFrames--; else { this.jx = 0; if (Math.random() < 0.035) { this.jitFrames = 1 + rnd(3); this.jx = (Math.random() < .5 ? -1 : 1) * (0.35 + Math.random() * 0.5); } }
-    } else this.jx = 0;
-    scr.style.transform = (sx || sy || this.jx) ? `translate(${(sx + this.jx).toFixed(2)}px,${sy.toFixed(2)}px)` : '';
-    if (this.chroma > 0.08) {
-      if (!this.filterOn) { scr.style.filter = 'url(#chroma)'; this.filterOn = true; }
-      const d = this.chroma * (0.75 + 0.25 * Math.sin(t / 35));
-      $('chr-r').setAttribute('dx', d.toFixed(2)); $('chr-b').setAttribute('dx', (-d).toFixed(2));
-      this.chroma *= 0.93;
-    } else if (this.filterOn) { scr.style.filter = ''; this.filterOn = false; this.chroma = 0; }
-  }
-};
-
-// ---------- small VFX helpers ----------
-const TW = {'text-orange-400':'#fb923c','text-rose-500':'#f43f5e','text-rose-400':'#fb7185','text-emerald-400':'#34d399','text-emerald-200':'#a7f3d0','text-yellow-400':'#facc15',
-  'text-yellow-300':'#fde047','text-slate-400':'#94a3b8','text-slate-500':'#64748b','text-cyan-400':'#22d3ee','text-purple-400':'#c084fc','text-amber-400':'#fbbf24','text-sky-400':'#38bdf8','text-teal-300':'#5eead4'};
-function spawnFloatingText(text, x, y, colorClass = '', delay = 0) {
-  setTimeout(() => {
-    const el = document.createElement('div'); el.className = 'particle';
-    const col = colorClass.split(' ').map(c => TW[c]).find(Boolean); if (col) el.style.color = col;
-    el.style.left = `${x}px`; el.style.top = `${y}px`; el.innerHTML = text;
-    document.body.appendChild(el); setTimeout(() => el.remove(), 1500);
-  }, delay);
-}
-function animateValue(obj, start, end, duration) {
-  const token = (obj._anim = (obj._anim || 0) + 1);
-  return new Promise(resolve => {
-    let t0 = null;
-    const step = ts => {
-      if (obj._anim !== token) return resolve();
-      if (!t0) t0 = ts; const p = Math.min((ts - t0) / duration, 1);
-      obj.innerHTML = Math.floor(p * (end - start) + start);
-      if (p < 1) requestAnimationFrame(step); else resolve();
-    };
-    requestAnimationFrame(step);
-  });
-}
-function banner(title, sub, kind) {
-  const L = $('banner-layer'); const el = document.createElement('div'); el.className = 'banner ' + kind;
-  el.innerHTML = `<div class="bt">${[...title].map((c, i) => `<span style="--i:${i}">${c === ' ' ? '&nbsp;' : c}</span>`).join('')}</div><div class="bs">${sub || ''}</div>`;
-  L.appendChild(el); setTimeout(() => el.remove(), kind === 'toast' ? 1400 : 2100);
-  FX.pulse(kind === 'boss' ? 5 : 2.2);
-}
-function confetti(x, y, colors, n = 36) {
-  for (let i = 0; i < n; i++) {
-    const d = document.createElement('div'); d.className = 'confetti'; d.style.left = x + 'px'; d.style.top = y + 'px';
-    d.style.background = colors[i % colors.length]; document.body.appendChild(d);
-    const a = Math.random() * Math.PI * 2, v = 90 + Math.random() * 260;
-    d.animate([{transform: 'translate(0,0) rotate(0)', opacity: 1}, {transform: `translate(${Math.cos(a)*v}px,${Math.sin(a)*v*.8 + 160}px) rotate(${Math.random()*540}deg)`, opacity: 0}],
-      {duration: 800 + Math.random() * 600, easing: 'cubic-bezier(.1,.7,.4,1)'}).onfinish = () => d.remove();
-  }
-}
-const centerOf = id => { const r = $(id).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
-const flashScreen = cls => { const o = $('flash-overlay'); o.classList.remove('flash-red', 'flash-green'); void o.offsetWidth; o.classList.add(cls); setTimeout(() => o.classList.remove(cls), 500); };
-
-/* =====================================================================
-   MATH ENGINE + player-expression parser + solver
-   ===================================================================== */
-function floatToFraction(x) {
-  if (Math.abs(x) < 0.000001) return "0";
-  if (Math.abs(x - Math.round(x)) < 0.000001) return Math.round(x).toString();
-  for (let d = 2; d <= 12; d++) { const n = x * d; if (Math.abs(n - Math.round(n)) < 0.000001) return `(${Math.round(n)}/${d})`; }
-  return x.toFixed(2);
-}
-function toMixed(num) {
-  if (!isFinite(num)) return '∞';
-  if (Math.abs(num) < 0.001) return "0";
-  const sign = num < 0 ? "-" : ""; num = Math.abs(num);
-  const intPart = Math.floor(num), dec = num - intPart;
-  if (dec < 0.001) return `${sign}${intPart}`;
-  if (1 - dec < 0.001) return `${sign}${intPart + 1}`;
-  const frac = floatToFraction(dec);
-  if (frac.startsWith('(')) return intPart === 0 ? `${sign}${frac}` : `${sign}${intPart} ${frac}`;
-  return `${sign}${num.toFixed(2)}`;
-}
-class Term {
-  constructor(coeff, power) { this.coeff = coeff; this.power = power; }
-  integrate() { return new Term(this.coeff / (this.power + 1), this.power + 1); }
-  evaluate(x) { return this.coeff * Math.pow(x, this.power); }
-  toHTML() {
-    if (this.coeff === 0) return null;
-    if (this.power === 0) return floatToFraction(this.coeff);
-    const c = this.coeff === 1 ? "" : (this.coeff === -1 ? "-" : floatToFraction(this.coeff));
-    return this.power === 1 ? `${c}x` : `${c}x<sup>${this.power}</sup>`;
-  }
-}
-class Polynomial {
-  constructor(terms) { this.terms = terms; }
-  integrate() { return new Polynomial(this.terms.map(t => t.integrate())); }
-  evaluate(x) { return this.terms.reduce((s, t) => s + t.evaluate(x), 0); }
-  toDisplay() {
-    if (!this.terms.length) return "0";
-    return this.terms.map(t => t.toHTML()).filter(t => t !== null).join(" + ").replace(/\+ -/g, "− ");
-  }
-}
-
-// ---------- player antiderivative parser (for the FTOC calculator) ----------
-function parseExpr(src) {
-  const s = src.replace(/\s+/g, '').replace(/×|·/g, '*').replace(/÷/g, '/').replace(/−/g, '-');
-  if (!s) throw 'empty';
-  let i = 0; const peek = () => s[i];
-  const num = () => { const st = i; while (i < s.length && /[0-9.]/.test(s[i])) i++; const v = parseFloat(s.slice(st, i)); if (isNaN(v) || /\..*\./.test(s.slice(st, i))) throw 'bad number'; return () => v; };
-  const primary = () => {
-    const c = peek();
-    if (c === undefined) throw 'unexpected end';
-    if (/[0-9.]/.test(c)) return num();
-    if (c === 'x') { i++; return x => x; }
-    if (c === '(') { i++; const e = expr(); if (peek() !== ')') throw 'missing )'; i++; return e; }
-    throw `unexpected "${c}"`;
-  };
-  const power = () => { const b = primary(); if (peek() === '^') { i++; const e = unary(); return x => Math.pow(b(x), e(x)); } return b; };
-  const unary = () => { if (peek() === '-') { i++; const u = unary(); return x => -u(x); } if (peek() === '+') { i++; return unary(); } return power(); };
-  const term = () => {
-    let l = unary();
-    for (;;) {
-      const c = peek();
-      if (c === '*' || c === '/') { i++; const r = unary(), ll = l; l = c === '*' ? x => ll(x) * r(x) : x => ll(x) / r(x); }
-      else if (c !== undefined && /[0-9.x(]/.test(c)) { const r = power(), ll = l; l = x => ll(x) * r(x); }
-      else break;
-    }
-    return l;
-  };
-  const expr = () => { let l = term(); while (peek() === '+' || peek() === '-') { const c = s[i++], r = term(), ll = l; l = c === '+' ? x => ll(x) + r(x) : x => ll(x) - r(x); } return l; };
-  const f = expr(); if (i < s.length) throw `unexpected "${s[i]}"`;
-  return f;
-}
-function prettyExpr(src) {
-  let h = src.replace(/&/g, '&amp;').replace(/</g, '&lt;');
-  h = h.replace(/\^(\([^()]*\)|-?[0-9.]+|x)/g, '<sup>$1</sup>');
-  return h.replace(/\*/g, '·').replace(/-/g, '−');
-}
-
-// ---------- perfect-kill solver (value based: fixes duplicate values & chained bounds) ----------
-// Finds disjoint (a<b) pairs from the given cards whose areas add to exactly remHP.
-function solvePerfect(cards, anti, remHP) {
-  const U = 12;                                   // all antiderivative values are multiples of 1/12
-  const target = Math.round(remHP * U);
-  if (target <= 0 || Math.abs(remHP * U - target) > 0.05) return null;
-  const counts = Array(11).fill(0);
-  cards.forEach(c => { if (c.isJoker) counts[10]++; else if (c.value >= 0 && c.value <= 9) counts[c.value]++; });
-  const Fi = []; for (let v = 0; v <= 9; v++) Fi[v] = Math.round(anti.evaluate(v) * U);
-  const pairs = []; for (let a = 0; a <= 9; a++) for (let b = a + 1; b <= 9; b++) { const d = Fi[b] - Fi[a]; if (d > 0) pairs.push([a, b, d]); }
-  const dead = new Set(); let budget = 60000;
-  const dfs = (rem, k0) => {
-    if (rem === 0) return [];
-    if (--budget < 0) return null;
-    const key = counts.join(',') + '|' + rem + '|' + k0;
-    if (dead.has(key)) return null;
-    for (let k = k0; k < pairs.length; k++) {
-      const [a, b, d] = pairs[k]; if (d > rem) continue;
-      const used = []; let ok = true;
-      for (const v of [a, b]) { if (counts[v] > 0) { counts[v]--; used.push(v); } else if (counts[10] > 0) { counts[10]--; used.push(10); } else { ok = false; break; } }
-      if (ok) { const r = dfs(rem - d, k); if (r) { used.forEach(u => counts[u]++); return [{a, b, jokerA: used[0] === 10, jokerB: used[1] === 10}, ...r]; } }
-      used.forEach(u => counts[u]++);
-    }
-    dead.add(key); return null;
-  };
-  return dfs(target, 0);
-}
-
-// ---------- LEVEL GENERATION ----------
-const LevelGenerator = {
-  // opts: {round, difficulty, isBoss, bossTypes, jokerChance, explosiveChance, timedChance, extraJunk}
-  generate(o) {
-    for (let attempt = 0; attempt < 30; attempt++) {
-      const d = this.tryGen(o);
-      if (d && d.hp > 0.1) return d;
-    }
-    return this.tryGen({...o, difficulty: 1});
-  },
-  tryGen(o) {
-    const round = o.round || 1;
-    let difficulty = o.difficulty;
-    if (difficulty == null) {
-      let lo = round - 1, hi = round + 1; if (round === 1) { lo = 1; hi = 2; }
-      difficulty = o.isBoss ? round : rnd(hi - lo + 1) + lo;
-    }
-    difficulty = Math.max(1, difficulty);
-
-    let terms = [];
-    if (difficulty <= 2) { terms.push(new Term(1 + rnd(3), 1)); if (Math.random() > 0.5) terms.push(new Term(1 + rnd(5), 0)); }
-    else if (difficulty <= 5) { terms.push(new Term(1 + rnd(2), 2)); terms.push(new Term(rnd(4), 0)); }
-    else { terms.push(new Term(1 + rnd(2), 3)); terms.push(new Term(rnd(3), 1)); }
-    terms = terms.filter(t => t.coeff !== 0); if (!terms.length) terms.push(new Term(1, 0));
-    const func = new Polynomial(terms), anti = func.integrate();
-    // safety: the function must never dip below zero on the card range (no negative damage)
-    for (let x = 0; x <= 9; x += 0.25) if (func.evaluate(x) < 0) return null;
-
-    const isExplosive = (o.isBoss && (o.bossTypes || []).includes('explosive')) || (!o.isBoss && Math.random() < (o.explosiveChance || 0));
-    const maxPairs = Math.min(8, 3 + Math.floor(difficulty / 3));
-    const numPairs = Math.min(maxPairs, 1 + rnd(2) + Math.floor(difficulty / 3));
-    let hp = 0; const hand = [];
-    for (let i = 0; i < numPairs; i++) {
-      const a = rnd(5), b = a + 1 + rnd(3);
-      const dmg = anti.evaluate(b) - anti.evaluate(a);
-      if (dmg > 0.1) { hp += dmg; hand.push({value: a, isJunk: false, pairID: i + 1}, {value: b, isJunk: false, pairID: i + 1}); }
-    }
-    if (hp <= 0.1) return null;
-    const junk = Math.min(6, rnd(3) + (difficulty > 3 ? 2 : 0) + (o.extraJunk || 0));
-    for (let i = 0; i < junk; i++) hand.push({value: rnd(8), isJunk: true, pairID: -1});
-    if (difficulty >= 8 || Math.random() < (o.jokerChance || 0)) hand.push({value: 'JOKER', isJunk: false, pairID: -1, isJoker: true});
-    shuffle(hand);
-    if (hand.length > 29) hand.length = 29;
-
-    const isTimed = o.isBoss ? (o.bossTypes || []).includes('timed') : Math.random() < (o.timedChance || 0);
-    const timer = Math.round(Math.min(80, Math.max(25, 22 + numPairs * 7 + difficulty * 1.5)));
-    return {terms, hp, hand, isExplosive, isBoss: !!o.isBoss, bossTypes: o.isBoss ? (o.bossTypes || []) : [], difficulty, isTimed, timer};
-  }
-};
-
-// ---------- CONTENT DEFINITIONS ----------
-const ITEMS = [
-  ['trash', 'Trash Can', 'Remove 1 junk card.', 'trash', 2],
-  ['hint', 'Quick Hint', 'Highlight a perfect pair. Can only be used once per level.', 'bulb', 3],
-  ['freeze', 'Freeze Clock', 'Stop time for 15s.', 'snow', 4],
-  ['brainpower', 'Brainpower', 'Show evaluation and antiderivatives for 100s.', 'brain', 5],
-  ['booster', 'Score Boost', 'Triple score on Perfect Kill.', 'bolt', 6],
-];
-const RJ = {
-  trojan:  {name: 'Trojan Horse', art: 'horse', cost: 14, bd: '#ffd9a8', bg1: '#4a2e0a', bg2: '#120a02', desc: 'For one attack, choose both bounds yourself: any number from 0 to 9.'},
-  diffuser:{name: 'Bomb Diffuser', art: 'defuse', cost: 10, bd: '#b6ffcf', bg1: '#0e3a24', bg2: '#04120a', desc: "Removes the explosive effect from a regular explosive enemy. Can't be used on bosses or non-explosive enemies."},
-  gamble:  {name: 'Gamble', art: 'dice', cost: 9, bd: '#ffb3c7', bg1: '#4a0c24', bg2: '#12030a', desc: 'Roll the dice! 20%: score to 0. 5%: instant kill. 25%: +2.0 mult. 10%: mult back to 1.0. 40%: reveal a perfect pair.'},
-  rewind:  {name: 'Rewind', art: 'rewind', cost: 13, bd: '#a8e8ff', bg1: '#0a2e40', bg2: '#020c12', desc: 'Undo your last attack this level. HP, score, mult and cards return to how they were.'},
-  squeeze: {name: 'Squeeze Theorem', art: 'squeeze', cost: 15, bd: '#e7c8ff', bg1: '#2c1244', bg2: '#0a0412', desc: "Your next attack can't overkill: extra damage is clipped to the enemy's remaining HP (a kill, not a Perfect Kill). Not usable on bosses."},
-  taylor:  {name: "Taylor's Gift", art: 'gift', cost: 11, bd: '#fff0a8', bg1: '#423408', bg2: '#120e02', desc: 'Adds a Joker card (any value 0-9) to your hand.'},
-  plusc:   {name: 'Plus C', art: 'plusc', cost: 8, bd: '#ffc8a8', bg1: '#44190a', bg2: '#120602', desc: 'The constant of integration you always forget. +1.0 mult, right now.'},
-  parts:   {name: 'Integration by Parts', art: 'parts', cost: 12, bd: '#c8d4ff', bg1: '#122046', bg2: '#040812', desc: "Your next attack's score gain is doubled."},
-};
-const RJ_IDS = Object.keys(RJ);
-const PACKS = {
-  jesters:  {name: 'Court Jesters Pack', art: 'crown', cost: 16, cls: '', desc: g => `+2.5% chance of a Joker in each hand (max 10%). Current: ${(g.jokerChance * 100).toFixed(1)}%`},
-  fatality: {name: 'Fatality Pack', art: 'skull', cost: 20, cls: 'fat', desc: g => `Enemies at or below ${Math.round((g.fatality + 0.1) * 100)}% HP are executed instantly (+10% per pack, max 30%). Overkill and Perfect Kill still count against max HP.`},
-  interest: {name: 'Compound Interest Pack', art: 'piggy', cost: 12, cls: '', desc: () => 'After each main round, earn 1 coin for every 10 coins you hold (max +5).'},
-};
-const GAME_MODS = {
-  overkillCoin: {name: 'Taxed Overkill', desc: 'Overkills cost 1 coin.', bad: true},
-  perfectCoin:  {name: 'Golden Kills', desc: 'Perfect Kills give +1 coin.', bad: false},
-  overkillScore:{name: 'Harsh Penalty', desc: 'Overkills cost an extra 50 score.', bad: true},
-  perfectScore: {name: 'Precision Bonus', desc: 'Perfect Kills add +50 score.', bad: false},
-  doubleMult:   {name: 'Double Time', desc: 'Each card adds +0.2 mult (+0.4 per attack).', bad: false},
-  fog:          {name: 'Fog of Integration', desc: 'The graph is hidden.', bad: true},
-  noItems:      {name: 'Empty Pockets', desc: 'Items cannot be used.', bad: true},
-  heavyJunk:    {name: 'Junk Drawer', desc: '+3 junk cards every level.', bad: true},
-  glass:        {name: 'Glass Mult', desc: 'Overkills also cost 0.5 mult.', bad: true},
-};
-const WINCONS = {
-  perfectAll: o => `Perfect Kill every enemy`,
-  score:      o => `Finish with a round score of ${o.scoreTarget}+`,
-  noDetonate: o => `Don't detonate any explosive enemy`,
-  timeLimit:  o => `Finish the whole round within ${o.timeLimit} sec`,
-  bossExplosive: o => `Explosive: kill the boss exactly (0 HP)`,
-  bossTimed:  o => `Timed: beat the boss before its clock runs out`,
-};
-
-/* =====================================================================
-   GAME  ·  run state, levels, combat, items, Riemann's Jokers, optional rounds
-   ===================================================================== */
-const ACC = ['#4aa8ff', '#ff4c5b', '#3ddc84', '#ffb703', '#b36bff', '#ff7bd0', '#22c7e0', '#ff8a3d', '#8fd14f', '#f0609e'];
-function faceHTML(c) {
-  if (c.isJoker) return `<div class="face joker"><div class="cn tl">JOKER</div><img class="jimg" src="${SPR.joker}"><div class="cn br">JOKER</div><i class="shine"></i></div>`;
-  return `<div class="face" style="--acc:${ACC[c.value % ACC.length]}"><div class="cn tl">${c.value}</div><div class="num">${c.value}</div><div class="cn br">${c.value}</div><i class="shine"></i></div>`;
-}
-function rjCardHTML(id, cls = '', extra = '') {
-  const r = RJ[id];
-  return `<div class="rjcard ${cls}" data-rj="${id}" style="--bd:${r.bd};--bg1:${r.bg1};--bg2:${r.bg2}"><div class="rs">ℜ</div><img class="art" src="${SPR[r.art]}"><div class="nm">${r.name.toUpperCase()}</div>${extra}</div>`;
-}
-const darkCardHTML = (cls = '') => `<div class="rjcard dark ${cls}"><div class="q">?</div></div>`;
-
-function loadSettings() {
-  const d = {hints: false, curve: true, flicker: true, jitter: true, glow: true, motion: true};
-  try { return {...d, ...JSON.parse(localStorage.getItem('integreat_settings') || '{}')}; } catch (e) { return d; }
-}
-function loadDiscovered() {
-  let s = ''; const m = document.cookie.match(/(?:^|; )integreat_rj=([^;]*)/); if (m) s = decodeURIComponent(m[1]);
-  try { if (!s) s = localStorage.getItem('integreat_rj') || ''; } catch (e) {}
-  return new Set(s.split(',').filter(id => RJ[id]));
-}
-
-class Game {
-  constructor() {
-    this.scene = 'menu'; this.mode = 'menu'; this.state = 'idle';
-    this.settings = loadSettings(); this.hintsEnabled = this.settings.hints;
-    this.discovered = loadDiscovered();
-    this.token = 0;
-    this.freshRun('menu');
-    this.canvas = $('graph-canvas'); this.ctx = this.canvas.getContext('2d');
-    this.pan = {x: 0, y: 0, zoom: 1}; this.isDraggingGraph = false;
-    this.resizeGame(); window.addEventListener('resize', () => this.resizeGame());
-    this.bindInputs(); this.buildCalcKeys(); this.applySettings();
-    this.last = performance.now();
-  }
-
-  freshRun(mode) {
-    this.mode = mode; this.round = 0; this.coins = 0; this.totalScore = 0; this.roundScore = 0; this.displayRoundScore = 0; this.mult = 1.0;
-    this.inventory = {trash: 0, hint: 0, freeze: 0, brainpower: 0, booster: 0};
-    this.jokerChance = 0; this.fatality = 0; this.interest = false;
-    this.ownedRJ = []; this.equipped = []; this.rjUsed = {};
-    this.opt = null; this.opts = []; this.stock = null;
-    this.hand = []; this.slotA = null; this.slotB = null; this.selectedId = null; this.hintIds = [];
-    this.brainpowerActive = false; this.brainpowerTimer = 0; this.freezeActive = false; this.freezeTimer = 0; this.boosterActive = false;
-    this.currentFunction = null; this.currentAntideriv = null; this.enemyHP = 0; this.maxHP = 0;
-    this.isExplosive = false; this.isBoss = false; this.isTimed = false; this.currentBossTypes = [];
-    this.userF = null; this.userSrc = ''; this.calcSrc = '';
-    this.squeezeNext = false; this.partsNext = false; this.snapshot = null;
-  }
-  emit(evt, data) { if (this.mode === 'tutorial' && window.TUT) TUT.on(evt, data); }
-  getScale() { return this._scale || 1; }
-  resizeGame() {
-    this._scale = Math.min(window.innerWidth / 1280, window.innerHeight / 800);
-    $('app-scaler').style.transform = `scale(${this._scale})`;
-  }
-
-  // ------------------------------------------------------------ scenes
-  setScene(s) {
-    this.scene = s; $('app-scaler').dataset.scene = s; FX.pulse(3);
-    if (s === 'menu') { BG.setTheme('menu'); this.renderMenu(); }
-    if (s === 'collection') { BG.setTheme('coll'); this.renderCollection(); }
-    if (s === 'hub') BG.setTheme('hub');
-    if (s !== 'game') { $('calc-win').classList.add('hidden'); this.renderStatus(); }
-    if (s === 'game' || s === 'hub') this.renderPowerups();
-  }
-  closeOverlays() { ['cashout', 'game-over-screen', 'joker-modal', 'trojan-modal', 'rj-zoom', 'settings-modal'].forEach(id => $(id).classList.add('hidden')); }
-  toMenu() { this.token++; this.state = 'idle'; this.closeOverlays(); if (window.TUT) TUT.stop(); this.freshRun('menu'); this.setScene('menu'); }
-  startRun() { if (window.TUT) TUT.stop(); this.closeOverlays(); this.token++; this.freshRun('run'); this.beginMainRound(); }
-  openCollection() { this.setScene('collection'); }
-
-  // ------------------------------------------------------------ rounds
-  beginMainRound() { this.round++; this.opt = null; this.startRound(); }
-  startRound() {
-    this.roundScore = 0; this.displayRoundScore = 0; $('score-display').innerText = '0'; this.mult = 1.0; this.levelInRound = 1;
-    const boss = this.opt ? this.opt.type === 'boss' : this.round % 3 === 0;
-    this.isBossRound = boss;
-    this.levelsPerRound = this.opt ? this.opt.levels : (boss ? 1 : 5 + rnd(4));
-    this.rjUsed = {}; this.squeezeNext = this.partsNext = false;
-    if (this.opt) { this.opt.timeLeft = this.opt.timeLimit || 0; this.opt.flags = {}; }
-    this.setScene('game');
-    if (this.opt) banner(this.opt.name.toUpperCase(), 'OPTIONAL ROUND · ' + this.opt.wins.map(w => WINCONS[w](this.opt)).join(' · ').toUpperCase(), this.opt.type === 'boss' ? 'boss' : 'opt');
-    else if (boss) { FX.shake(20, 500); }
-    this.nextLevel();
-  }
-  levelOpts() {
-    if (this.opt) {
-      const o = this.opt;
-      return {round: this.round, difficulty: o.difficulty + rnd(2), isBoss: o.type === 'boss', bossTypes: o.bossTypes, jokerChance: this.jokerChance,
-        explosiveChance: o.wins.includes('noDetonate') ? 0.6 : 0.25, timedChance: o.wins.includes('timeLimit') ? 0 : 0.3, extraJunk: o.mods.includes('heavyJunk') ? 3 : 0};
-    }
-    const boss = this.isBossRound, bossTypes = boss ? ['explosive'].concat(this.round > 3 && Math.random() < 0.3 ? ['timed'] : []) : [];
-    return {round: this.round, isBoss: boss, bossTypes, jokerChance: this.jokerChance, explosiveChance: this.round > 1 ? 0.15 : 0, timedChance: this.round > 2 ? 0.2 : 0};
-  }
-  nextLevel() {
-    if (this.levelInRound > this.levelsPerRound) return this.endRound();
-    this.loadData(LevelGenerator.generate(this.levelOpts()));
-    this.announce();
-  }
-  announce() {
-    if (this.opt) { if (this.levelInRound > 1) banner(`LEVEL ${this.levelInRound}/${this.levelsPerRound}`, this.isTimed ? 'TIMED!' : (this.isExplosive ? 'EXPLOSIVE!' : ''), 'toast'); return; }
-    if (this.isBoss) banner('BOSS ROUND', this.currentBossTypes.includes('timed') ? 'EXPLOSIVE + TIMED · NO MISTAKES' : 'EXPLOSIVE · HIT 0 HP EXACTLY', 'boss');
-    else if (this.levelInRound === 1) banner('ROUND ' + this.round, this.levelsPerRound + ' LEVELS', 'round');
-    else banner(`LEVEL ${this.levelInRound}/${this.levelsPerRound}`, this.isTimed ? 'TIMED!' : (this.isExplosive ? 'EXPLOSIVE!' : ''), 'toast');
-  }
-  loadData(data) {
-    this.token++; this.state = 'play';
-    this.boosterActive = false; this.hintUsedThisLevel = false; this.hintIds = []; this.selectedId = null; this.snapshot = null; this.diffused = false;
-    this.currentFunction = new Polynomial(data.terms); this.currentAntideriv = this.currentFunction.integrate();
-    this.maxHP = data.hp; this.enemyHP = data.hp;
-    this.isExplosive = !!data.isExplosive; this.isBoss = !!data.isBoss; this.currentBossTypes = data.bossTypes || []; this.difficulty = data.difficulty || 1;
-    this.isTimed = !!data.isTimed;
-    this.hand = data.hand.map(it => ({id: Math.random().toString(36).slice(2), value: typeof it === 'object' ? it.value : it, isJunk: !!it.isJunk, pairID: it.pairID ?? -1, isJoker: !!it.isJoker}));
-    this.slotA = this.slotB = null; this._deal = true;
-    if (this.userF) { this.userF = null; this.userSrc = ''; $('calc-msg').innerText = 'New enemy: enter its antiderivative.'; }
-    this.pan = {x: 0, y: 0, zoom: 1};
-    $('function-display').innerHTML = `f(x) = ${this.currentFunction.toDisplay()}`;
-    $('antideriv-display').innerHTML = `F(x) = ${this.currentAntideriv.toDisplay()}`;
-    $('explosive-badge').classList.toggle('hidden', !this.isExplosive);
-    $('diffused-badge').classList.add('hidden');
-    $('boss-warning-bg').classList.toggle('hidden', !this.isExplosive);
-    $('timed-badge').classList.toggle('hidden', !this.isTimed);
-    $('timer-container').classList.toggle('hidden', !this.isTimed);
-    if (this.isTimed) { this.maxLevelTimer = data.timer || 40; this.levelTimer = this.maxLevelTimer; }
-    $('fog').classList.toggle('hidden', !this.mod('fog'));
-    BG.setTheme(this.isBoss ? 'boss' : this.isExplosive ? 'explosive' : this.isTimed ? 'timed' : (this.opt ? 'opt' : 'normal'));
-    $('message-log').innerHTML = 'Drag or click cards into the bounds.';
-    this.updateSlotUI(); this.updateGlobalUI(); this.updateHPUI(); this.renderHand(); this.renderPowerups(); this.renderStatus();
-  }
-  mod(m) { return !!(this.opt && this.opt.mods.includes(m)); }
-
-  // ------------------------------------------------------------ combat
-  performIntegration() {
-    if (this.state !== 'play' || !this.slotA || !this.slotB) return;
-    const a = parseInt(this.slotA.value), b = parseInt(this.slotB.value);
-    if (a >= b) return;
-    this.snapshot = {enemyHP: this.enemyHP, roundScore: this.roundScore, mult: this.mult, coins: this.coins, totalScore: this.totalScore,
-      hand: [...this.hand, this.slotA, this.slotB].filter(c => !c.isPhantom).map(c => ({...c, value: c.isJoker ? 'JOKER' : c.value}))};
-    let damage = this.currentAntideriv.evaluate(b) - this.currentAntideriv.evaluate(a);
-    if (damage < 0) damage = 0;
-    this.slotA = this.slotB = null; this.hintIds = []; this.updateSlotUI(); this.renderHand();
-    this.mult += this.mod('doubleMult') ? 0.4 : 0.2;
-
-    const remaining = this.enemyHP;
-    let overkill = damage - remaining, squeezed = false;
-    if (this.squeezeNext && overkill > 0.01) { damage = remaining; overkill = 0; squeezed = true; }
-    this.squeezeNext = false;
-    let scoreChange = 0, logMsg = '', isPerfect = false, isOverkill = false;
-    const [w, h] = centerOf('enemy-win');
-    spawnFloatingText(`-${toMixed(damage)}`, w, h + 30, 'text-orange-400');
-
-    if (overkill > 0.01) {
-      isOverkill = true;
-      const pct = overkill / this.maxHP, difficultyFactor = Math.max(1, this.difficulty / 2);
-      scoreChange = -Math.ceil(overkill * (1 + pct * difficultyFactor));
-      if (this.mod('overkillScore')) scoreChange -= 50;
-      if (this.mod('overkillCoin')) { this.coins = Math.max(0, this.coins - 1); spawnFloatingText('-1 COIN', ...centerOf('status-win'), 'text-rose-400', 300); }
-      if (this.mod('glass')) this.mult = Math.max(1, this.mult - 0.5);
-      FX.shake(30, 400); FX.pulse(6); flashScreen('flash-red');
-      spawnFloatingText('OVERKILL!', w, h - 10, 'text-rose-500', 100);
-      logMsg = `<span style="color:#fbbf24">OVERKILL!</span> ${toMixed(damage)} dmg (<span style="color:#fb7185">${scoreChange} score</span>)`;
-      if (this.opt && this.opt.wins.includes('perfectAll') && damage >= remaining - 0.01) this.opt.flags.perfectFailed = true;
-    } else if (Math.abs(overkill) < 0.01 && !squeezed) {
-      isPerfect = true;
-      const bonus = Math.floor(this.maxHP * Math.max(1, this.difficulty));
-      scoreChange = Math.floor(damage) + bonus;
-      if (this.boosterActive) { scoreChange *= 3; spawnFloatingText('3X BOOST!', w, h - 60, 'text-yellow-400', 200); }
-      if (this.mod('perfectScore')) scoreChange += 50;
-      if (this.mod('perfectCoin')) { this.coins++; spawnFloatingText('+1 COIN', ...centerOf('status-win'), 'text-yellow-400', 300); }
-      FX.shake(30, 200); FX.pulse(3); flashScreen('flash-green');
-      spawnFloatingText('PERFECT KILL!', w, h - 10, 'text-emerald-400', 100);
-      spawnFloatingText(`+${bonus} BONUS`, w + 120, h + 40, 'text-emerald-200', 400);
-      logMsg = `<span style="color:#34d399">PERFECT!</span> ${toMixed(damage)} dmg (<span style="color:#6ee7b7">+${scoreChange} score</span>)`;
-    } else {
-      scoreChange = Math.floor(damage); FX.shake(15, 200); FX.pulse(1.5);
-      logMsg = `<span style="color:#38bdf8">${squeezed ? 'SQUEEZED!' : 'HIT!'}</span> ${toMixed(damage)} dmg (<span style="color:#6ee7b7">+${scoreChange} score</span>)`;
-    }
-    if (this.partsNext && scoreChange > 0) { scoreChange *= 2; spawnFloatingText('x2 BY PARTS!', w, h - 90, 'text-sky-400', 250); this.partsNext = false; }
-
-    const ew = $('enemy-win'); ew.classList.remove('hit'); void ew.offsetWidth; ew.classList.add('hit');
-    const [cx, cy] = centerOf('console-win');
-    confetti(cx, cy, scoreChange > 0 ? ['#3ddc84', '#ffd23f', '#fff4d6', '#4aa8ff'] : ['#ff4c5b', '#ff8a3d', '#b5233a'], scoreChange > 0 ? 40 : 28);
-    BG.pulse = Math.max(BG.pulse, .5);
-
-    if (this.isExplosive && isOverkill) {
-      logMsg = `<span style="color:#f43f5e">EXPLOSION!</span> Score reset`;
-    } else {
-      this.roundScore = Math.max(0, this.roundScore + Math.floor(scoreChange));
-      if (scoreChange > 0) this.totalScore += Math.floor(scoreChange);
-      const [sx, sy] = centerOf('score-box');
-      spawnFloatingText(scoreChange >= 0 ? `+${scoreChange}` : `${scoreChange}`, sx, sy - 20, scoreChange >= 0 ? 'text-emerald-400' : 'text-rose-500', 600);
-    }
-    $('message-log').innerHTML = logMsg;
-    this.enemyHP -= damage;
-    this.emit('integrated', {perfect: isPerfect, overkill: isOverkill});
-    if (this.isExplosive && isOverkill) return this.triggerExplosion();
-
-    // Fatality booster: execute weakened enemies (not during "perfect every enemy" trials)
-    if (this.enemyHP > 0.01 && this.fatality > 0 && !(this.opt && this.opt.wins.includes('perfectAll')) && this.enemyHP <= this.fatality * this.maxHP + 1e-9) {
-      this.enemyHP = 0; banner('FATALITY', 'EXECUTED BELOW ' + Math.round(this.fatality * 100) + '% HP', 'fail'); FX.pulse(6);
-    }
-    this.updateGlobalUI(); this.updateHPUI(); this.renderStatus();
-    if (this.enemyHP <= 0.01) {
-      this.state = 'resolving'; banner('CLEARED!', '', 'win');
-      this.emit('kill', {perfect: isPerfect, overkill: isOverkill});
-      if (this.opt && this.opt.flags.perfectFailed) return this.later(1200, () => this.failOptional('An enemy died without a Perfect Kill'));
-      this.later(1200, () => this.advanceLevel());
-    } else this.checkLoseConditions();
-  }
-  later(ms, fn) { const t = this.token; setTimeout(() => { if (this.token === t) fn(); }, ms); }
-  advanceLevel() {
-    if (this.mode === 'tutorial') { this.state = 'idle'; return this.emit('levelDone'); }
-    this.levelInRound++; this.nextLevel();
-  }
-  checkLoseConditions() {
-    const cards = this.hand;
-    if (cards.length < 2) return this.lose('Ran out of cards');
-    if (!cards.some(c => c.isJoker) && cards.every(c => c.value === cards[0].value)) return this.lose('Stalemate: every card left has the same value');
-  }
-  lose(reason) {
-    this.state = 'resolving';
-    this.later(1500, () => {
-      if (this.mode === 'tutorial') return TUT.retry(reason);
-      if (this.opt) return this.failOptional(reason);
-      this.triggerGameOver(reason);
-    });
-  }
-  triggerExplosion() {
-    this.state = 'resolving'; this.updateHPUI(true);
-    const [x, y] = centerOf('graph-win');
-    spawnFloatingText('OVERKILL!', x, y - 100, 'text-rose-500', 100);
-    spawnFloatingText('SCORE RESET', x, y, 'text-rose-500', 400);
-    this.roundScore = 0; this.updateGlobalUI();
-    const t = this.token;
-    setTimeout(() => {
-      if (t !== this.token) return;
-      $('graph-win').classList.add('explode-anim'); confetti(x, y, ['#ff4c5b', '#ff8a3d', '#ffd23f', '#fff4d6'], 60);
-      FX.shake(50, 1500); FX.pulse(10); BG.pulse = 1.4;
-      setTimeout(() => {
-        $('graph-win').classList.remove('explode-anim');
-        if (t !== this.token) return;
-        if (this.isBoss && this.currentBossTypes.includes('explosive')) {
-          if (this.mode === 'tutorial') return TUT.retry('The explosive boss detonated');
-          if (this.opt) return this.failOptional('The explosive boss detonated');
-          return this.triggerGameOver('EXPLOSIVE BOSS DETONATED');
-        }
-        if (this.opt && this.opt.wins.includes('noDetonate')) return this.failOptional('An explosive enemy detonated');
-        this.advanceLevel();
-      }, 800);
-    }, 800);
-  }
-  handleTimeout() {
-    this.state = 'resolving';
-    const [x, y] = centerOf('enemy-win');
-    spawnFloatingText("TIME'S UP!", x, y + 80, 'text-rose-500'); spawnFloatingText('SCORE RESET', x, y + 140, 'text-rose-500', 400);
-    this.roundScore = 0; this.updateGlobalUI(); FX.pulse(5);
-    if (this.isBoss && this.currentBossTypes.includes('timed')) {
-      return this.later(1500, () => this.mode === 'tutorial' ? TUT.retry('Time ran out') : this.opt ? this.failOptional('The boss clock ran out') : this.triggerGameOver('Time Limit Exceeded'));
-    }
-    this.later(1200, () => this.advanceLevel());
-  }
-  triggerGameOver(reason) {
-    this.state = 'over'; this.token++; BG.setTheme('dead'); FX.pulse(8);
-    $('game-over-screen').classList.remove('hidden');
-    $('death-reason').innerText = reason; $('final-round').innerText = this.round; $('final-coins').innerText = this.coins;
-    confetti(...centerOf('game-over-screen'), ['#ff4c5b', '#120d1e', '#b5233a'], 50);
-  }
-
-  // ------------------------------------------------------------ round end / cash out / hub
-  endRound() {
-    this.state = 'idle'; this.token++;
-    if (this.opt) {
-      if (this.opt.wins.includes('score') && this.roundScore < this.opt.scoreTarget) return this.failOptional(`Round score ${this.roundScore} was below ${this.opt.scoreTarget}`);
-      this.opt.status = 'won'; return this.showCashout('opt');
-    }
-    this.showCashout('main');
-  }
-  failOptional(reason) {
-    this.state = 'idle'; this.token++;
-    if (this.opt) this.opt.status = 'failed';
-    banner('ROUND FAILED', reason.toUpperCase(), 'fail'); FX.pulse(6);
-    this.later(900, () => this.showCashout('fail', reason));
-  }
-  async showCashout(kind, reason) {
-    const tok = this.token;
-    const body = $('co-body'), score = this.roundScore, mult = this.mult;
-    const earned = kind === 'fail' ? 0 : Math.floor(score * mult / 100);
-    const reward = kind === 'opt' ? this.opt.reward : 0;
-    const interest = kind === 'main' && this.interest ? Math.min(5, Math.floor(this.coins / 10)) : 0;
-    const total = earned + reward + interest;
-    $('co-title').innerText = kind === 'fail' ? 'OPTIONAL ROUND FAILED' : kind === 'opt' ? 'OPTIONAL ROUND CLEARED' : `ROUND ${this.round} COMPLETE`;
-    const lines = kind === 'fail' ? [] : [['Round score', score, '#fff'], ['Mult', 'x' + mult.toFixed(1), '#ff4c5b'], ['Score × Mult ÷ 100', '+' + earned, '#ffd23f']];
-    if (reward) lines.push(['Optional reward', '+' + reward, '#2ee6c0']);
-    if (interest) lines.push(['Interest', '+' + interest, '#3ddc84']);
-    body.innerHTML = (kind === 'fail' ? `<div class="co-h" style="color:#ff4c5b">FAILED</div><div class="co-reason">${reason}</div><div class="co-reason" style="color:#a79fd0">The run continues. No coins this time.</div>`
-        : `<div class="co-h" style="color:#3ddc84">${kind === 'opt' ? 'TRIAL BEATEN!' : 'CASH OUT'}</div>`) +
-      lines.map(l => `<div class="co-line"><span>${l[0]}</span><b style="color:${l[2]}">${l[1]}</b></div>`).join('') +
-      (kind === 'fail' ? '' : `<div class="co-total"><img src="${SPR.coin}"><span id="co-sum">0</span></div>`) +
-      `<div style="text-align:center;margin-top:14px"><button class="pbtn green" id="co-go" style="visibility:hidden" onclick="game.leaveCashout('${kind}')">CONTINUE</button></div>`;
-    $('cashout').classList.remove('hidden'); FX.pulse(3);
-    const els = body.querySelectorAll('.co-line');
-    for (const el of els) { await sleep(260); if (tok !== this.token) return; el.classList.add('show'); }
-    if (kind !== 'fail') {
-      await sleep(250); const tEl = body.querySelector('.co-total'); tEl.classList.add('show');
-      await animateValue($('co-sum'), 0, total, 700); $('co-sum').innerText = '+' + total;
-      confetti(...centerOf('cashout'), ['#ffd23f', '#3ddc84', '#4aa8ff'], 30);
-    }
-    this.coins += total; this.updateGlobalUI();
-    $('co-go').style.visibility = 'visible';
-  }
-  leaveCashout(kind) {
-    $('cashout').classList.add('hidden');
-    this.openHub(kind === 'main');
-    this.emit('hubOpen');
-  }
-  openHub(fresh) {
-    this.state = 'idle';
-    if (fresh || !this.stock) { this.rollStock(); this.opts = this.genOptionals(); }
-    this.opt = null; this.setScene('hub'); this.hubPane('rounds');
-  }
-  hubPane(which) {
-    this.hubOpenPane = which;
-    $('pane-rounds').className = 'pane ' + (which === 'rounds' ? 'open' : 'shut');
-    $('pane-shop').className = 'pane ' + (which === 'shop' ? 'open' : 'shut');
-    $('shop-tab').innerHTML = `<img src="${SPR.coin}"><span>SHOP ▸</span>`;
-    $('hub-title').innerText = which === 'shop' ? 'THE SHOP' : 'ROUND SELECT';
-    if (which === 'shop') { this.renderShop(); this.emit('shopOpen'); } else this.renderRounds();
-    this.renderStatus(); FX.pulse(1.5);
-  }
-  pickMain() { if (this.mode === 'tutorial') return this.tutBlock(); this.beginMainRound(); }
-  pickOpt(i) {
-    if (this.mode === 'tutorial') return this.tutBlock();
-    const o = this.opts[i]; if (!o || o.status) return;
-    this.opt = o; this.startRound();
-  }
-  tutBlock() { spawnFloatingText('NOT IN THE TUTORIAL!', ...centerOf('hub-win'), 'text-slate-400'); }
-
-  genOptionals() {
-    const r = Math.max(1, this.round), n = 1 + (Math.random() < 0.6 ? 1 : 0), out = [], used = new Set();
-    for (let k = 0; k < n; k++) {
-      let type = Math.random(); type = type < 0.45 ? 'classic' : type < 0.75 ? 'mental' : 'boss';
-      if (used.has(type)) type = type === 'classic' ? 'mental' : 'classic';
-      used.add(type);
-      const difficulty = r + 2 + Math.floor(r / 4);
-      const o = {type, difficulty, mods: [], wins: [], bossTypes: [], status: null};
-      if (type === 'boss') {
-        o.levels = 1; o.bossTypes = ['explosive', 'timed']; o.wins = ['bossExplosive', 'bossTimed'];
-        if (r >= 4 && Math.random() < 0.5) o.wins.push('score');
-        o.name = pick(['The Twin Fuse', 'The Annihilator', 'Doomsday Integral', 'The Detonator']);
-      } else {
-        o.levels = 3 + (Math.random() < 0.5 ? 1 : 0) + (r >= 6 ? 1 : 0);
-        const pool = shuffle(['perfectAll', 'score', 'noDetonate', 'timeLimit']);
-        o.wins = type === 'classic' ? [pool[0]] : pool.slice(0, 2 + (r >= 5 && Math.random() < 0.4 ? 1 : 0));
-        o.name = type === 'classic' ? ({perfectAll: 'Precision Trial', score: 'High Roller', noDetonate: 'The Minefield', timeLimit: 'Speedrun'})[o.wins[0]] : pick(['Mind Palace', 'Brain Melt', 'The Gauntlet', 'Mental Math']);
-      }
-      o.scoreTarget = 300 + 200 * r;
-      o.timeLimit = (type === 'boss' ? 0 : o.levels * 42 + Math.min(30, r * 3));
-      const maxMods = Math.min(4, (r <= 2 ? 1 : 2) + Math.floor(r / 5));
-      const nm = rnd(maxMods + 1);
-      o.mods = shuffle(Object.keys(GAME_MODS).filter(m => !(m === 'fog' && type === 'boss'))).slice(0, nm);
-      const bad = o.mods.filter(m => GAME_MODS[m].bad).length;
-      o.reward = 6 + 3 * o.wins.length + 2 * bad + Math.floor(r / 2) + (type === 'boss' ? 6 : 0) + o.levels;
-      out.push(o);
-    }
-    return out;
-  }
-  rollStock() {
-    const s = {packs: [], rj: []};
-    if (this.jokerChance < 0.1 && Math.random() < 0.5) s.packs.push('jesters');
-    if (this.round >= 5 && this.fatality < 0.3 && Math.random() < 0.45) s.packs.push('fatality');
-    if (!this.interest && Math.random() < 0.3) s.packs.push('interest');
-    const pool = shuffle(RJ_IDS.filter(id => !this.ownedRJ.includes(id)));
-    if (pool.length && Math.random() < 0.6) s.rj.push(pool[0]);
-    if (pool.length > 1 && Math.random() < 0.25) s.rj.push(pool[1]);
-    this.stock = s;
-  }
-
-  // ------------------------------------------------------------ shop
-  spend(cost) {
-    if (this.coins < cost) { const c = document.querySelector('.coinbox'); if (c) { c.classList.add('shake'); setTimeout(() => c.classList.remove('shake'), 500); } spawnFloatingText('NOT ENOUGH COINS', ...centerOf('status-win'), 'text-rose-400'); return false; }
-    this.coins -= cost; const [x, y] = centerOf('status-win'); spawnFloatingText(`-${cost}`, x, y, 'text-rose-400'); return true;
-  }
-  buyItem(type, cost) {
-    if (!this.spend(cost)) return;
-    this.inventory[type]++; this.afterBuy(); this.emit('bought', type);
-  }
-  buyPack(id) {
-    const p = PACKS[id]; if (!this.spend(p.cost)) return;
-    if (id === 'jesters') this.jokerChance = Math.min(0.1, this.jokerChance + 0.025);
-    if (id === 'fatality') this.fatality = Math.min(0.3, this.fatality + 0.1);
-    if (id === 'interest') this.interest = true;
-    this.stock.packs = this.stock.packs.filter(x => x !== id);
-    banner(p.name.toUpperCase(), 'BOOSTER OPENED', 'toast'); this.afterBuy(); this.emit('bought', id);
-  }
-  buyRJ(id) {
-    if (!this.spend(RJ[id].cost)) return;
-    this.ownedRJ.push(id); if (this.equipped.length < 2) this.equipped.push(id);
-    this.stock.rj = this.stock.rj.filter(x => x !== id);
-    if (this.mode !== 'tutorial' && !this.discovered.has(id)) {
-      this.discovered.add(id);
-      const v = [...this.discovered].join(',');
-      document.cookie = `integreat_rj=${encodeURIComponent(v)}; max-age=${60 * 60 * 24 * 3650}; path=/; SameSite=Lax`;
-      try { localStorage.setItem('integreat_rj', v); } catch (e) {}
-      banner('NEW DISCOVERY', RJ[id].name.toUpperCase() + ' ADDED TO YOUR COLLECTION', 'opt');
-    } else banner(RJ[id].name.toUpperCase(), 'RIEMANN\'S JOKER ACQUIRED', 'toast');
-    this.hideTip(); this.afterBuy(); this.emit('bought', id);
-  }
-  toggleEquip(id) {
-    if (this.equipped.includes(id)) this.equipped = this.equipped.filter(x => x !== id);
-    else if (this.equipped.length < 2) this.equipped.push(id);
-    else return spawnFloatingText('MAX 2 EQUIPPED', ...centerOf('pane-shop'), 'text-slate-400');
-    this.afterBuy();
-  }
-  afterBuy() { this.renderShop(); this.renderPowerups(); this.renderStatus(); this.updateGlobalUI(); }
-
-  // ------------------------------------------------------------ items
-  canUseItems() {
-    if (this.scene !== 'game' || this.state !== 'play') return false;
-    if (this.mod('noItems')) { spawnFloatingText('ITEMS DISABLED!', ...centerOf('items-win'), 'text-slate-400'); return false; }
-    return true;
-  }
-  itemMsg(t, c) { const [x, y] = centerOf('items-win'); spawnFloatingText(t, x + 150 * this.getScale(), y - 100 * this.getScale(), c); }
-  allCards() { return [...this.hand, this.slotA, this.slotB].filter(c => c && !c.isPhantom); }
-  findPerfect() {
-    const cards = this.allCards(); const sol = solvePerfect(cards, this.currentAntideriv, this.enemyHP);
-    return sol ? {sol, cards} : null;
-  }
-  // map a solver pair back to concrete card ids (prefer cards already sitting in the bounds)
-  pairIds(pair) {
-    const pool = this.allCards(), ids = [];
-    const take = (v, joker, slotPref) => {
-      const cand = pool.filter(c => !ids.includes(c.id) && (joker ? c.isJoker : (!c.isJoker && c.value === v)));
-      cand.sort((x, y) => (y === slotPref) - (x === slotPref) || (y === this.slotA || y === this.slotB) - (x === this.slotA || x === this.slotB));
-      if (cand[0]) ids.push(cand[0].id);
-    };
-    take(pair.a, pair.jokerA, this.slotA); take(pair.b, pair.jokerB, this.slotB);
-    return ids;
-  }
-  showHint() {
-    const r = this.findPerfect(); if (!r) return false;
-    const sv = [this.slotA, this.slotB].filter(Boolean).map(c => c.value);
-    const best = [...r.sol].sort((p, q) => [q.a, q.b].filter(v => sv.includes(v)).length - [p.a, p.b].filter(v => sv.includes(v)).length)[0];
-    this.hintIds = this.pairIds(best);
-    this.renderHand(); this.updateSlotUI(); return true;
-  }
-  useTrash() {
-    if (this.inventory.trash <= 0 || !this.canUseItems()) return;
-    const r = this.findPerfect();
-    let victim = null;
-    if (r) {
-      const need = {}; r.sol.forEach(p => { if (!p.jokerA) need[p.a] = (need[p.a] || 0) + 1; if (!p.jokerB) need[p.b] = (need[p.b] || 0) + 1; });
-      const have = {}; this.allCards().forEach(c => { if (!c.isJoker) have[c.value] = (have[c.value] || 0) + 1; });
-      victim = [...this.hand].sort((x, y) => y.isJunk - x.isJunk).find(c => !c.isJoker && (have[c.value] || 0) > (need[c.value] || 0));
-    } else victim = this.hand.find(c => c.isJunk);
-    if (!victim) return this.itemMsg('NO JUNK CARDS!', 'text-slate-400');
-    this.inventory.trash--; this.hand = this.hand.filter(c => c !== victim); this.hintIds = this.hintIds.filter(id => id !== victim.id);
-    if (this.selectedId === victim.id) this.selectedId = null;
-    this.itemMsg('TRASHED!', 'text-slate-400'); this.renderHand(); this.renderPowerups(); this.emit('itemUsed', 'trash');
-  }
-  useHint() {
-    if (this.inventory.hint <= 0 || !this.canUseItems()) return;
-    if (this.hintUsedThisLevel) return this.itemMsg('ALREADY USED!', 'text-slate-400');
-    if (!this.showHint()) return this.itemMsg('NO PERFECT PAIR!', 'text-rose-400');
-    this.inventory.hint--; this.hintUsedThisLevel = true; this.renderPowerups();
-    this.itemMsg('PAIR FOUND!', 'text-yellow-300'); this.emit('itemUsed', 'hint');
-  }
-  useFreeze() {
-    if (this.inventory.freeze <= 0 || !this.canUseItems()) return;
-    if (!this.isTimed) return this.itemMsg('NOT TIMED!', 'text-slate-400');
-    if (this.freezeActive) return this.itemMsg('ALREADY ACTIVE!', 'text-slate-400');
-    this.inventory.freeze--; this.freezeActive = true; this.freezeTimer = 15;
-    this.itemMsg('FROZEN 15 SEC!', 'text-cyan-400'); this.renderPowerups(); this.emit('itemUsed', 'freeze');
-  }
-  useBrainpower() {
-    if (this.inventory.brainpower <= 0 || !this.canUseItems()) return;
-    if (this.brainpowerActive) return this.itemMsg('ALREADY ACTIVE!', 'text-slate-400');
-    this.inventory.brainpower--; this.brainpowerActive = true; this.brainpowerTimer = 100;
-    $('brainpower-indicator').classList.remove('hidden');
-    this.updatePreview(); this.itemMsg('BRAINPOWER!', 'text-purple-400'); this.renderPowerups(); this.emit('itemUsed', 'brainpower');
-  }
-  useBooster() {
-    if (this.inventory.booster <= 0 || !this.canUseItems()) return;
-    if (this.boosterActive) return this.itemMsg('ALREADY ACTIVE!', 'text-slate-400');
-    this.inventory.booster--; this.boosterActive = true;
-    this.itemMsg('BOOSTER ACTIVE!', 'text-yellow-400'); this.renderPowerups(); this.emit('itemUsed', 'booster');
-  }
-
-  // ------------------------------------------------------------ Riemann's Jokers
-  openRJ(id) {
-    if (this.scene !== 'game' || this.state !== 'play' || this.rjUsed[id]) return;
-    this.zoomId = id;
-    $('rj-zoom-card').innerHTML = rjCardHTML(id, 'rjbig', `<div class="ds">${RJ[id].desc}</div><div class="play">CLICK TO PLAY</div>`);
-    $('rj-zoom-card').firstChild.onclick = () => this.playRJ(id);
-    $('rj-zoom').classList.remove('hidden', 'closing'); FX.pulse(2.5);
-  }
-  closeRJ() {
-    const z = $('rj-zoom'); if (z.classList.contains('hidden')) return;
-    z.classList.add('closing'); setTimeout(() => z.classList.add('hidden'), 280);
-  }
-  playRJ(id) {
-    if (this.state !== 'play') return;
-    const res = this.rjEffect(id);
-    if (res === 'pending') return;
-    if (res !== true) { const [x, y] = centerOf('rj-zoom-card'); return spawnFloatingText(res, x, y - 230, 'text-rose-400'); }
-    this.rjUsed[id] = true; this.closeRJ(); this.renderPowerups(); FX.pulse(5); BG.pulse = 1;
-    this.emit('rjPlayed', id);
-  }
-  rjEffect(id) {
-    const [x, y] = centerOf('enemy-win');
-    switch (id) {
-      case 'trojan': this.trojanPick = {a: null, b: null}; this.renderTrojan(); $('trojan-modal').classList.remove('hidden'); this.closeRJ(); return 'pending';
-      case 'diffuser':
-        if (!this.isExplosive) return 'ENEMY IS NOT EXPLOSIVE';
-        if (this.isBoss) return "CAN'T DIFFUSE A BOSS";
-        this.isExplosive = false; this.diffused = true;
-        $('explosive-badge').classList.add('hidden'); $('boss-warning-bg').classList.add('hidden'); $('diffused-badge').classList.remove('hidden');
-        BG.setTheme(this.isTimed ? 'timed' : this.opt ? 'opt' : 'normal'); spawnFloatingText('DIFFUSED!', x, y + 40, 'text-emerald-400'); return true;
-      case 'gamble': {
-        const r = Math.random(); let msg, col = 'text-yellow-400';
-        if (r < 0.20) { this.roundScore = 0; msg = 'SCORE WIPED!'; col = 'text-rose-500'; }
-        else if (r < 0.25) { msg = 'INSTANT KILL!'; col = 'text-emerald-400'; this.enemyHP = 0; }
-        else if (r < 0.50) { this.mult += 2; msg = '+2.0 MULT!'; }
-        else if (r < 0.60) { this.mult = 1; msg = 'MULT RESET!'; col = 'text-rose-500'; }
-        else { msg = this.showHint() ? 'PAIR REVEALED!' : 'NO PAIR TO REVEAL!'; col = 'text-sky-400'; }
-        banner('GAMBLE', msg, msg.includes('WIPED') || msg.includes('RESET') ? 'fail' : 'win');
-        spawnFloatingText(msg, x, y + 40, col, 200);
-        this.updateGlobalUI(); this.updateHPUI(); this.renderStatus();
-        if (this.enemyHP <= 0.01) { this.state = 'resolving'; this.emit('kill', {}); this.later(1500, () => this.advanceLevel()); }
-        return true; }
-      case 'rewind': {
-        const s = this.snapshot; if (!s) return 'NOTHING TO UNDO YET';
-        this.enemyHP = s.enemyHP; this.roundScore = s.roundScore; this.mult = s.mult; this.coins = s.coins; this.totalScore = s.totalScore;
-        this.hand = s.hand.map(c => ({...c})); this.slotA = this.slotB = null; this.snapshot = null; this.hintIds = [];
-        this.updateSlotUI(); this.renderHand(); this.updateGlobalUI(); this.updateHPUI(); this.renderStatus();
-        $('message-log').innerHTML = '<span style="color:#7ee8ff">REWOUND!</span> Your last attack never happened.';
-        spawnFloatingText('REWIND!', x, y + 40, 'text-cyan-400'); return true; }
-      case 'squeeze':
-        if (this.isBoss) return "CAN'T SQUEEZE A BOSS";
-        if (this.squeezeNext) return 'ALREADY ACTIVE';
-        this.squeezeNext = true; spawnFloatingText('NO OVERKILL NEXT ATTACK', x, y + 40, 'text-purple-400'); return true;
-      case 'taylor':
-        this.hand.push({id: Math.random().toString(36).slice(2), value: 'JOKER', isJoker: true, isJunk: false, pairID: -1});
-        this.renderHand(); spawnFloatingText('+1 JOKER CARD', x, y + 40, 'text-yellow-400'); return true;
-      case 'plusc': this.mult += 1; this.updateGlobalUI(); spawnFloatingText('+C = +1.0 MULT', x, y + 40, 'text-amber-400'); return true;
-      case 'parts':
-        if (this.partsNext) return 'ALREADY ACTIVE';
-        this.partsNext = true; spawnFloatingText('NEXT SCORE x2', x, y + 40, 'text-sky-400'); return true;
-    }
-    return 'UNKNOWN';
-  }
-  renderTrojan() {
-    const p = this.trojanPick;
-    ['a', 'b'].forEach(k => $('tro-' + k).innerHTML = [0,1,2,3,4,5,6,7,8,9].map(n => `<button class="${p[k] === n ? 'on' : ''}" onclick="game.trojanSet('${k}',${n})">${n}</button>`).join(''));
-    $('tro-msg').innerText = p.a != null && p.b != null && p.a >= p.b ? 'a must be smaller than b' : '';
-  }
-  trojanSet(k, n) { this.trojanPick[k] = n; this.renderTrojan(); }
-  trojanCancel() { $('trojan-modal').classList.add('hidden'); }
-  trojanConfirm() {
-    const {a, b} = this.trojanPick;
-    if (a == null || b == null || a >= b) { $('tro-msg').innerText = 'Pick a and b, with a < b'; return; }
-    [this.slotA, this.slotB].forEach(c => { if (c && !c.isPhantom) this.hand.push(c); });
-    this.slotA = {id: 'ph-a' + Date.now(), value: a, isPhantom: true}; this.slotB = {id: 'ph-b' + Date.now(), value: b, isPhantom: true};
-    $('trojan-modal').classList.add('hidden');
-    this.rjUsed.trojan = true; this.renderPowerups(); this.renderHand(); this.updateSlotUI(); FX.pulse(5);
-    banner('TROJAN HORSE', `BOUNDS SET TO ${a} → ${b}`, 'toast');
-    this.emit('rjPlayed', 'trojan');
-  }
-
-  // ------------------------------------------------------------ slots & selection
-  cardById(id) { return this.hand.find(c => c.id === id); }
-  selectCard(id) {
-    if (this.scene !== 'game') return;
-    this.selectedId = this.selectedId === id ? null : id;
-    ['a', 'b'].forEach(k => $('slot-' + k).classList.toggle('armed', !!this.selectedId));
-    this.renderHand(); if (this.selectedId) this.emit('select');
-  }
-  clickSlot(k) {
-    if (this.scene !== 'game' || this.state === 'over') return;
-    const slotEl = $('slot-' + k), cur = k === 'a' ? this.slotA : this.slotB;
-    if (this.selectedId) {
-      const card = this.cardById(this.selectedId); this.selectedId = null;
-      ['a', 'b'].forEach(s => $('slot-' + s).classList.remove('armed'));
-      if (!card) return this.renderHand();
-      const src = document.querySelector(`.card[data-id="${card.id}"]`);
-      const go = () => { if (card.isJoker) this.askJoker(k, card); else this.fillSlot(k, card); };
-      if (src) { src.classList.add('flying'); this.fly(src, slotEl, card, false).then(go); } else go();
-    } else if (cur) {
-      if (k === 'a') this.slotA = null; else this.slotB = null;
-      if (!cur.isPhantom) { const back = cur.isJoker ? {...cur, value: 'JOKER'} : cur; this.hand.push(back); this._flyBack = {card: back, from: slotEl.getBoundingClientRect()}; }
-      this.updateSlotUI(); this.renderHand();
-    }
-  }
-  // animate a card face between two elements (screen coordinates)
-  fly(fromEl, toEl, card, toHand) {
-    const s = this.getScale(), r0 = fromEl.getBoundingClientRect(), r1 = toEl.getBoundingClientRect();
-    const f = document.createElement('div'); f.className = 'flyer'; f.innerHTML = faceHTML(card); f.style.width = '92px'; f.style.height = '128px';
-    document.body.appendChild(f);
-    const k0 = r0.width / 92, k1 = r1.width / 92;
-    const a = f.animate([{transform: `translate(${r0.left}px,${r0.top}px) scale(${k0},${r0.height / 128}) rotate(0deg)`},
-      {transform: `translate(${(r0.left + r1.left) / 2}px,${Math.min(r0.top, r1.top) - 60 * s}px) scale(${(k0 + k1) / 2 * 1.1}) rotate(${toHand ? -8 : 8}deg)`, offset: .5},
-      {transform: `translate(${r1.left}px,${r1.top}px) scale(${k1},${r1.height / 128}) rotate(0deg)`}], {duration: 330, easing: 'cubic-bezier(.4,.1,.3,1)'});
-    return Promise.race([a.finished, sleep(420)]).then(() => f.remove());
-  }
-  askJoker(k, card) { this.tempJokerSlot = k; this.tempJokerData = card; $('joker-modal').classList.remove('hidden'); this.renderHand(); }
-  selectJokerValue(v) {
-    if (!this.tempJokerSlot) return;
-    this.fillSlot(this.tempJokerSlot, {...this.tempJokerData, value: v, isJoker: true});
-    $('joker-modal').classList.add('hidden'); this.tempJokerSlot = null;
-  }
-  cancelJoker() { $('joker-modal').classList.add('hidden'); this.tempJokerSlot = null; this.renderHand(); }
-  fillSlot(k, card) {
-    const prev = k === 'a' ? this.slotA : this.slotB;
-    if (prev && !prev.isPhantom) { const back = prev.isJoker ? {...prev, value: 'JOKER'} : prev; this.hand.push(back); this._flyBack = {card: back, from: $('slot-' + k).getBoundingClientRect()}; }
-    if (k === 'a') this.slotA = card; else this.slotB = card;
-    this.hand = this.hand.filter(c => c.id !== card.id);
-    if (this.selectedId === card.id) this.selectedId = null;
-    this.updateSlotUI(); this.renderHand();
-    this.emit('slot', {k, value: card.value});
-  }
-  updateSlotUI() {
-    ['a', 'b'].forEach(k => {
-      const c = k === 'a' ? this.slotA : this.slotB, el = $('slot-' + k);
-      el.classList.toggle('hinted', !!(c && this.hintIds.includes(c.id)));
-      if (c) {
-        el.classList.add('filled');
-        const cls = c.isPhantom ? 'ph' : c.isJoker ? 'jk' : '';
-        el.innerHTML = `<div class="mface ${cls}" style="--acc:${ACC[c.value % ACC.length]}"><div class="c">${c.isPhantom ? 'ℜ' : c.value}</div><div class="n">${c.value}</div>${c.isJoker ? `<img src="${SPR.joker}">` : ''}</div>`;
-      } else { el.classList.remove('filled'); el.innerHTML = `<span class="ph">${k}</span>`; }
-    });
-    this.updatePreview();
-  }
-  updatePreview() {
-    const btn = $('btn-integrate'), preview = $('calculation-preview'), vm = $('validation-msg');
-    vm.innerText = '';
-    const real = this.hintsEnabled || this.brainpowerActive;
-    $('hint-indicator').innerText = this.brainpowerActive ? 'BRAINPOWER' : this.hintsEnabled ? 'HINTS ON' : this.userF ? 'USING YOUR F(x)' : '';
-    $('math-feedback').style.opacity = real ? 1 : 0;
-    $('user-f').innerHTML = this.userF ? `F(x) = <span class="math">${prettyExpr(this.userSrc)}</span>${real ? ' <span style="color:#7d75a8">(overridden)</span>' : ''}` : 'No F(x) entered';
-    if (this.slotA && this.slotB) {
-      const a = parseInt(this.slotA.value), b = parseInt(this.slotB.value);
-      if (a >= b) {
-        btn.disabled = true; vm.innerText = a === b ? 'Zero width (a = b)' : `Invalid: a (${a}) > b (${b})`;
-        preview.innerHTML = `<span style="color:#ff4c5b">INVALID BOUNDS</span>`;
-      } else {
-        btn.disabled = this.state !== 'play';
-        if (real) {
-          const Fa = this.currentAntideriv.evaluate(a), Fb = this.currentAntideriv.evaluate(b);
-          preview.innerHTML = `<span style="color:#4aa8ff">${toMixed(Fb)}</span> − <span style="color:#b36bff">${toMixed(Fa)}</span> = <b>${toMixed(Fb - Fa)}</b>`;
-        } else if (this.userF) {
-          const Fa = this.userF(a), Fb = this.userF(b);
-          preview.innerHTML = isFinite(Fa) && isFinite(Fb) ? `<span style="color:#2ee6c0">${toMixed(Fb)}</span> − <span style="color:#2ee6c0">${toMixed(Fa)}</span> = <b style="color:#2ee6c0">${toMixed(Fb - Fa)}</b>` : `<span style="color:#ff4c5b">your F(x) is undefined here</span>`;
-        } else preview.innerHTML = `F(${b}) − F(${a}) = ?`;
-      }
-    } else { btn.disabled = true; preview.innerHTML = `? − ? = ?`; }
-  }
-
-  // ------------------------------------------------------------ FTOC calculator
-  buildCalcKeys() {
-    const K = [['x', 'x', ''], ['x²', 'x^2', ''], ['x³', 'x^3', ''], ['^', '^', 'op'], ['DEL', 'DEL', 'fn'],
-      ['7', '7', 'num'], ['8', '8', 'num'], ['9', '9', 'num'], ['(', '(', 'op'], [')', ')', 'op'],
-      ['4', '4', 'num'], ['5', '5', 'num'], ['6', '6', 'num'], ['×', '*', 'op'], ['÷', '/', 'op'],
-      ['1', '1', 'num'], ['2', '2', 'num'], ['3', '3', 'num'], ['+', '+', 'op'], ['−', '-', 'op'],
-      ['0', '0', 'num'], ['.', '.', 'num'], ['CLR', 'CLR', 'fn'], ['SET F(x)', 'SET', 'ok']];
-    $('calc-keys').innerHTML = K.map(([l, v, c]) => `<button class="key ${c}" ${v === 'SET' ? 'style="grid-column:span 2"' : ''} data-k="${v}">${l}</button>`).join('');
-    $('calc-keys').addEventListener('click', e => { const b = e.target.closest('.key'); if (b) this.calcKey(b.dataset.k); });
-    window.addEventListener('keydown', e => {
-      if ($('calc-win').classList.contains('hidden') || this.scene !== 'game') return;
-      const k = e.key;
-      if (/^[0-9x+\-*/^().]$/.test(k)) this.calcKey(k);
-      else if (k === 'Backspace') this.calcKey('DEL'); else if (k === 'Enter') this.calcKey('SET'); else if (k === 'Escape') this.toggleCalc(); else return;
-      e.preventDefault();
-    });
-    this.renderCalc();
-  }
-  calcKey(k) {
-    if (k === 'DEL') this.calcSrc = this.calcSrc.slice(0, -1);
-    else if (k === 'CLR') { this.calcSrc = ''; this.userF = null; this.userSrc = ''; this.updatePreview(); }
-    else if (k === 'SET') {
-      try {
-        const f = parseExpr(this.calcSrc); const t = f(1.5); if (!isFinite(t)) throw 'not a number';
-        this.userF = f; this.userSrc = this.calcSrc; $('calc-msg').innerHTML = '<span style="color:#3ddc84">Saved! Bounds now use your F(x).</span>';
-        this.updatePreview(); FX.pulse(1.5); this.emit('calcSet', this.calcSrc);
-      } catch (err) { $('calc-msg').innerHTML = `<span style="color:#ff4c5b">Can't read that: ${err}</span>`; }
-      return this.renderCalc(true);
-    } else if (this.calcSrc.length < 40) this.calcSrc += k;
-    this.renderCalc();
-  }
-  renderCalc(keepMsg) {
-    $('calc-expr').innerHTML = 'F(x) = ' + prettyExpr(this.calcSrc) + '<span class="cur"></span>';
-    if (!keepMsg) $('calc-msg').innerText = this.brainpowerActive ? 'Brainpower is active: it overrides your F(x).' : 'Type F(x), then press SET.';
-  }
-  toggleCalc() { $('calc-win').classList.toggle('hidden'); this.renderCalc(); if (!$('calc-win').classList.contains('hidden')) this.emit('calcOpen'); }
-
-  // ------------------------------------------------------------ loop
-  loop(t) {
-    const dt = Math.min(0.1, (t - this.last) / 1000); this.last = t;
-    const paused = !$('settings-modal').classList.contains('hidden') || (window.TUT && TUT.pausesTimers());
-    if (this.scene === 'game' && this.state === 'play' && !paused) {
-      if (this.brainpowerActive) {
-        this.brainpowerTimer -= dt; $('brainpower-timer').innerText = Math.ceil(Math.max(0, this.brainpowerTimer)) + ' sec';
-        if (this.brainpowerTimer <= 0) { this.brainpowerActive = false; $('brainpower-indicator').classList.add('hidden'); this.updatePreview(); this.renderPowerups(); this.renderCalc(); }
-      }
-      if (this.freezeActive) { this.freezeTimer -= dt; if (this.freezeTimer <= 0) { this.freezeActive = false; this.renderPowerups(); } }
-      $('timer-container').classList.toggle('frozen', this.freezeActive);
-      if (this.isTimed && !this.freezeActive && this.levelTimer > 0) {
-        this.levelTimer -= dt; const td = $('timer-display');
-        td.innerText = Math.ceil(Math.max(0, this.levelTimer)) + ' sec';
-        td.classList.toggle('blink-anim-fast', this.levelTimer <= 10);
-        if (this.levelTimer <= 0) this.handleTimeout();
-      }
-      if (this.opt && this.opt.timeLimit && this.state === 'play') {
-        this.opt.timeLeft -= dt; if ((this._optTick = (this._optTick || 0) + dt) > 0.25) { this._optTick = 0; this.renderStatus(); }
-        if (this.opt.timeLeft <= 0) { this.state = 'resolving'; this.failOptional('The round time limit ran out'); }
-      }
-    }
-    if (this.scene === 'game' && !this.isDraggingGraph && !$('graph-win').classList.contains('collapsed') && this.currentFunction) this.renderGraph();
-  }
-
-  // ------------------------------------------------------------ inputs
-  bindInputs() {
-    $('btn-integrate').addEventListener('click', () => this.performIntegration());
-    ['a', 'b'].forEach(k => {
-      const slot = $('slot-' + k);
-      slot.addEventListener('dragover', e => { e.preventDefault(); slot.classList.add('drag-over'); });
-      slot.addEventListener('dragleave', () => slot.classList.remove('drag-over'));
-      slot.addEventListener('drop', e => {
-        e.preventDefault(); slot.classList.remove('drag-over');
-        const card = this.cardById(e.dataTransfer.getData('text/plain')); if (!card || this.state === 'over') return;
-        this.selectedId = null; ['a', 'b'].forEach(s => $('slot-' + s).classList.remove('armed'));
-        if (card.isJoker) this.askJoker(k, card); else this.fillSlot(k, card);
-      });
-      slot.addEventListener('click', () => this.clickSlot(k));
-    });
-    this.canvas.addEventListener('wheel', e => { e.preventDefault(); this.pan.zoom = Math.max(0.1, Math.min(this.pan.zoom * Math.exp(-e.deltaY * 0.001), 5)); this.renderGraph(); });
-    this.canvas.addEventListener('mousedown', e => { this.isDraggingGraph = true; this.lastMousePos = {x: e.clientX, y: e.clientY}; });
-    window.addEventListener('mousemove', e => {
-      if (!this.isDraggingGraph) return; const s = this.getScale();
-      this.pan.x += (e.clientX - this.lastMousePos.x) / s; this.pan.y += (e.clientY - this.lastMousePos.y) / s;
-      this.lastMousePos = {x: e.clientX, y: e.clientY}; this.renderGraph();
-    });
-    window.addEventListener('mouseup', () => this.isDraggingGraph = false);
-    // hand: tilt toward cursor, click to select, drag to place
-    const hc = $('hand-container');
-    hc.addEventListener('mousemove', e => {
-      const card = e.target.closest('.card'); if (!card) return; const r = card.querySelector('.face').getBoundingClientRect();
-      card.style.setProperty('--ry', ((e.clientX - r.left) / r.width - .5) * 26 + 'deg'); card.style.setProperty('--rx', (.5 - (e.clientY - r.top) / r.height) * 26 + 'deg');
-    });
-    hc.addEventListener('mouseout', e => { const c = e.target.closest('.card'); if (c) { c.style.removeProperty('--rx'); c.style.removeProperty('--ry'); } });
-    hc.addEventListener('click', e => { const c = e.target.closest('.card'); if (c && !c.classList.contains('discard')) this.selectCard(c.dataset.id); });
-    // tooltips for Riemann's Jokers
-    document.addEventListener('mousemove', e => {
-      const el = e.target.closest('[data-rj]'), tip = $('tooltip');
-      if (!el || el.closest('#rj-zoom') || el.closest('#items-win') && this.scene === 'game') return tip.classList.add('hidden');
-      const id = el.dataset.rj, r = RJ[id], app = $('app-scaler').getBoundingClientRect(), s = this.getScale();
-      tip.innerHTML = `<b>${r.name.toUpperCase()}</b>${r.desc}<i>Once per round · ${r.cost} coins</i>`;
-      tip.classList.remove('hidden');
-      let x = (e.clientX - app.left) / s + 18, y = (e.clientY - app.top) / s + 12;
-      if (x > 1280 - 250) x -= 268; if (y > 800 - 150) y -= 150;
-      tip.style.left = x + 'px'; tip.style.top = y + 'px';
-    });
-  }
-  hideTip() { $('tooltip').classList.add('hidden'); }
-}
-
-/* =====================================================================
-   UI rendering (attached to Game.prototype)
-   ===================================================================== */
-Object.assign(Game.prototype, {
-  renderHand() {
-    const c = $('hand-container'), n = this.hand.length;
-    const old = new Map([...c.querySelectorAll('.card:not(.discard)')].map(e => [e.dataset.id, e]));
-    const spread = Math.min(640, n * 58), maxRot = Math.min(16, n * 2.2);
-    const deal = this._deal; this._deal = false;
-    const fb = this._flyBack; this._flyBack = null;
-    this.hand.forEach((card, i) => {
-      let el = old.get(card.id); old.delete(card.id);
-      if (!el) {
-        el = document.createElement('div'); el.className = 'card'; el.dataset.id = card.id; el.draggable = true;
-        el.addEventListener('dragstart', e => { e.dataTransfer.setData('text/plain', el.dataset.id); el.classList.add('dragging'); this.hideTip(); });
-        el.addEventListener('dragend', () => el.classList.remove('dragging'));
-        c.appendChild(el);
-        if (deal) { el.classList.add('dealing'); el.style.animationDelay = (i * 60) + 'ms'; setTimeout(() => { el.classList.remove('dealing'); el.style.animationDelay = ''; }, 700 + i * 60); }
-      }
-      el.classList.remove('flying');
-      const sig = card.isJoker ? 'J' : card.value;
-      if (el._sig !== sig) { el._sig = sig; el.innerHTML = faceHTML(card); }
-      const t = n > 1 ? i / (n - 1) - 0.5 : 0;
-      el.style.setProperty('--x', (t * spread) + 'px'); el.style.setProperty('--y', (Math.pow(t * 2, 2) * 28) + 'px'); el.style.setProperty('--r', (t * 2 * maxRot) + 'deg');
-      el.style.zIndex = i;
-      el.classList.toggle('selected', card.id === this.selectedId);
-      el.classList.toggle('hinted', this.hintIds.includes(card.id));
-    });
-    old.forEach(e => { e.classList.add('discard'); setTimeout(() => e.remove(), 420); });
-    if (fb) {
-      const el = c.querySelector(`.card[data-id="${fb.card.id}"]`);
-      if (el) { el.classList.add('flying'); el.style.transition = 'none'; void el.offsetWidth; el.style.transition = '';
-        this.fly({getBoundingClientRect: () => fb.from}, el, fb.card, true).then(() => el.classList.remove('flying')); }
-    }
-  },
-
-  renderPowerups() {
-    const c = $('powerups-container'); c.innerHTML = '';
-    const play = this.scene === 'game';
-    const defs = [['trash', 'trash', 'Trash', () => this.useTrash(), false], ['hint', 'bulb', 'Hint', () => this.useHint(), this.hintUsedThisLevel],
-      ['freeze', 'snow', 'Freeze', () => this.useFreeze(), !this.isTimed || this.freezeActive], ['brainpower', 'brain', 'Brain', () => this.useBrainpower(), this.brainpowerActive],
-      ['booster', 'bolt', 'Boost', () => this.useBooster(), this.boosterActive]];
-    let any = false;
-    defs.forEach(([k, s, label, fn, off]) => {
-      if (this.inventory[k] <= 0) return; any = true;
-      const b = document.createElement('button'); b.className = 'item' + (off || !play || this.mod('noItems') ? ' off' : ''); b.onclick = fn; b.title = ITEMS.find(i => i[0] === k)[2];
-      b.innerHTML = `<img src="${SPR[s]}"><em>${label}</em><span class="cnt">${this.inventory[k]}</span>`; c.appendChild(b);
-    });
-    if (!any) c.innerHTML = '<div class="empty">No items yet.<br>Buy some in the shop!</div>';
-    $('rj-eq-count').innerText = `${this.equipped.length}/2`;
-    $('rj-slots').innerHTML = [0, 1].map(i => {
-      const id = this.equipped[i];
-      if (!id) return `<div class="rjslot">empty<br>slot</div>`;
-      const used = this.rjUsed[id];
-      return `<div class="rjslot">${rjCardHTML(id, used ? 'used' : '')}</div>`;
-    }).join('');
-    $('rj-slots').querySelectorAll('.rjcard').forEach(el => el.onclick = () => {
-      if (this.scene !== 'game') return; if (this.rjUsed[el.dataset.rj]) return this.itemMsg('USED THIS ROUND', 'text-slate-400'); this.openRJ(el.dataset.rj);
-    });
-  },
-
-  updateGlobalUI() {
-    const scoreEl = $('score-display');
-    if (this.displayRoundScore !== this.roundScore) { animateValue(scoreEl, this.displayRoundScore, this.roundScore, 800); this.displayRoundScore = this.roundScore; }
-    $('coins-display').innerText = this.coins;
-    $('mult-display').innerText = this.mult.toFixed(1);
-    $('round-display').innerText = this.opt ? 'OPT' : this.round;
-    const ld = $('level-display');
-    ld.innerText = this.isBoss ? 'BOSS' : `${Math.min(this.levelInRound, this.levelsPerRound)}/${this.levelsPerRound}`;
-    ld.style.color = this.isBoss ? '#ff4c5b' : '#fff';
-    $('hub-coins').innerHTML = `<span style="display:flex;align-items:center;gap:6px"><img src="${SPR.coin}" style="width:14px">${this.coins}</span>`;
-  },
-  updateHPUI(allowNegative = false) {
-    const fmt = v => Math.abs(Math.round(v) - v) < 0.001 ? Math.round(v) : toMixed(v);
-    let hp = this.enemyHP; if (!allowNegative && hp < 0) hp = 0;
-    $('hp-text').innerText = `${fmt(hp)} / ${fmt(this.maxHP)}`;
-    $('hp-bar').style.width = Math.max(0, this.enemyHP / this.maxHP * 100) + '%';
-    const fat = $('hp-fat'), on = this.fatality > 0 && !(this.opt && this.opt.wins.includes('perfectAll'));
-    fat.classList.toggle('hidden', !on); if (on) fat.style.width = this.fatality * 100 + '%';
-  },
-
-  renderStatus() {
-    const game = this.scene !== 'hub';
-    $('st-game').classList.toggle('hidden', !game); $('st-hub').classList.toggle('hidden', game);
-    $('status-win').classList.toggle('compact', game && !!this.opt);
-    $('status-title').innerText = game ? (this.opt ? 'OPTIONAL' : 'STATUS') : (this.hubOpenPane === 'shop' ? 'WALLET' : 'RUN INFO');
-    if (game) {
-      const o = this.opt, box = $('st-opt');
-      $('st-logo').classList.toggle('hidden', !!o);
-      box.classList.toggle('hidden', !o);
-      if (o) {
-        const f = o.flags || {};
-        const wins = o.wins.map(w => {
-          let cls = '', extra = '';
-          if (w === 'perfectAll' && f.perfectFailed) cls = 'bad';
-          if (w === 'score') { cls = this.roundScore >= o.scoreTarget ? 'ok' : ''; extra = ` (${this.roundScore}/${o.scoreTarget})`; }
-          if (w === 'timeLimit') extra = ` · ${Math.ceil(Math.max(0, o.timeLeft))}s left`;
-          return `<li class="${cls}">◆ ${WINCONS[w](o)}${extra}</li>`;
-        }).join('');
-        box.innerHTML = `<b>${o.name.toUpperCase()}</b><ul style="margin:0;padding:0">${wins}${o.mods.map(m => `<li style="color:#b8ecff">✦ ${GAME_MODS[m].name}</li>`).join('')}</ul>`;
-      }
-      return;
-    }
-    const h = $('st-hub');
-    if (this.hubOpenPane === 'shop') {
-      h.innerHTML = `<div class="coinbox" style="font-size:26px;padding:14px;margin:4px 0 14px"><img src="${SPR.coin}" style="width:30px;height:30px">${this.coins}</div>
-        <div class="st-row">Joker chance<b>${(this.jokerChance * 100).toFixed(1)}%</b></div>
-        <div class="st-row">Fatality<b>${this.fatality ? Math.round(this.fatality * 100) + '%' : 'none'}</b></div>
-        <div class="st-row">Interest<b>${this.interest ? 'ON' : 'off'}</b></div>
-        <div class="st-row">Items held<b>${Object.values(this.inventory).reduce((a, b) => a + b, 0)}</b></div>
-        <div class="st-row">Jokers owned<b>${this.ownedRJ.length}/${RJ_IDS.length}</b></div>
-        <div class="st-note">Riemann's Jokers stay with you for the whole run.</div>`;
-    } else {
-      const next = this.round + 1, toBoss = (3 - next % 3) % 3;
-      h.innerHTML = `<div class="st-big">${this.round ? 'ROUND ' + this.round + '<br><span style="color:#3ddc84">CLEARED</span>' : 'RUN START'}</div>
-        <div class="st-row">Next round<b>${next}</b></div>
-        <div class="st-row">Boss<b style="color:${toBoss ? '#fff' : '#ff4c5b'}">${toBoss ? 'in ' + toBoss : 'NEXT!'}</b></div>
-        <div class="st-row">Optional left<b>${this.opts.filter(o => !o.status).length}</b></div>
-        <div class="st-row">Total score<b>${this.totalScore}</b></div>
-        <div class="st-row">Coins<b style="color:var(--gold)">${this.coins}</b></div>
-        <div class="st-note">Open the shop tab on the right to spend coins.</div>`;
-    }
-  },
-
-  // ---------- hub: blinds ----------
-  renderRounds() {
-    const r = this.round, chips = ['#4aa8ff', '#f0a91c', '#ff4c5b'];
-    let html = `<div class="h2">CHOOSE YOUR NEXT BLIND<small>Main rounds move the run forward. Optional rounds are side bets for coins.</small></div><div class="blinds">`;
-    for (let i = 0; i < 3; i++) {
-      const n = r + 1 + i, boss = n % 3 === 0;
-      html += `<div class="blind ${boss ? 'boss' : ''} ${i ? 'dim' : ''}">
-        <div class="chip ${i ? '' : 'spin'}" style="background:${boss ? chips[2] : chips[i % 2]}">${n}</div>
-        <h4>${boss ? 'BOSS ROUND' : 'ROUND ' + n}</h4><div class="tag">${i ? 'UPCOMING' : 'UP NEXT'}</div>
-        <div class="det"><b>LEVELS</b>${boss ? '1 boss level' : '5 to 8 levels'}
-          <b>ENEMIES</b>${boss ? `<span class="mod">Explosive: hit 0 HP exactly or the run ends</span>${n > 3 ? '<br><span class="mod">May also be Timed</span>' : ''}` : (n > 2 ? 'Explosive and timed enemies may appear' : n > 1 ? 'Explosive enemies may appear' : 'Standard enemies')}
-          <b>REWARD</b>Score × Mult ÷ 100 coins</div>
-        ${i ? '' : `<button class="pbtn green sm" onclick="game.pickMain()">PLAY</button>`}</div>`;
-    }
-    html += `<div class="vsep"></div>`;
-    if (!this.opts.length) html += `<div class="none" style="width:170px">No optional rounds this time.</div>`;
-    this.opts.forEach((o, i) => {
-      const typeName = {classic: 'CLASSIC TRIAL', mental: 'MENTAL TRIAL', boss: 'OPTIONAL BOSS'}[o.type];
-      html += `<div class="blind opt ${o.status ? 'dim' : ''}">
-        <div class="chip ${o.status ? '' : 'spin'}" style="background:${o.type === 'boss' ? '#b81c2c' : '#1fc7a6'}">${o.type === 'boss' ? '☠' : '★'}</div>
-        <h4>${o.name.toUpperCase()}</h4><div class="tag">${typeName}</div>
-        <div class="det"><b>LEVELS</b>${o.levels} very hard level${o.levels > 1 ? 's' : ''}
-          ${o.type === 'boss' ? '<b>BOSS</b><span class="mod">Explosive + Timed</span>' : ''}
-          <b>WIN CONDITION${o.wins.length > 1 ? 'S' : ''}</b>${o.wins.map(w => `<span class="wc">◆ ${WINCONS[w](o)}</span>`).join('<br>')}
-          <b>GAME MODIFIERS</b>${o.mods.length ? o.mods.map(m => `<span class="gm">✦ ${GAME_MODS[m].name}:</span> ${GAME_MODS[m].desc}`).join('<br>') : 'None'}
-          <b>IF YOU FAIL</b>The run continues, no coins.</div>
-        <div class="reward"><img src="${SPR.coin}">+${o.reward} + score</div>
-        ${o.status ? `<div class="pbtn sm ${o.status === 'won' ? 'green' : 'red'}" style="cursor:default">${o.status === 'won' ? 'BEATEN' : 'FAILED'}</div>` : `<button class="pbtn teal sm" onclick="game.pickOpt(${i})">TAKE ON</button>`}</div>`;
-    });
-    $('hub-rounds').innerHTML = html + '</div>';
-  },
-
-  // ---------- hub: shop ----------
-  renderShop() {
-    if (!this.stock) return;
-    const items = ITEMS.map(([id, n, d, s, cost]) => `<div class="shopcard"><div class="own">x${this.inventory[id] || 0}</div><img src="${SPR[s]}"><b>${n.toUpperCase()}</b><p>${d}</p>
-      <button class="pbtn gold sm" ${this.coins < cost ? 'disabled' : ''} onclick="game.buyItem('${id}',${cost})"><img src="${SPR.coin}">${cost}</button></div>`).join('');
-    const packs = this.stock.packs.length ? this.stock.packs.map(id => { const p = PACKS[id]; return `<div class="pack ${p.cls}"><img class="pi" src="${SPR[p.art]}"><div class="grow"><b>${p.name.toUpperCase()}</b><p>${p.desc(this)}</p></div>
-      <button class="pbtn gold sm" ${this.coins < p.cost ? 'disabled' : ''} onclick="game.buyPack('${id}')"><img src="${SPR.coin}">${p.cost}</button></div>`; }).join('')
-      : `<div class="none">No booster packs in stock. Packs show up by chance after each round.</div>`;
-    const offers = this.stock.rj.length ? this.stock.rj.map(id => `<div class="rjoffer">${rjCardHTML(id)}<div class="meta"><b>${RJ[id].name.toUpperCase()}</b>Hover the card for details.<br>
-      <button class="pbtn gold sm" style="margin-top:6px" ${this.coins < RJ[id].cost ? 'disabled' : ''} onclick="game.buyRJ('${id}')"><img src="${SPR.coin}">${RJ[id].cost}</button></div></div>`).join('')
-      : `<div class="none" style="font-size:16px">None for sale. They appear by chance.</div>`;
-    const owned = this.ownedRJ.length ? `<div class="coll-list">${this.ownedRJ.map(id => `<div class="coll-item">${rjCardHTML(id)}<button class="eq ${this.equipped.includes(id) ? 'on' : ''}" onclick="game.toggleEquip('${id}')">${this.equipped.includes(id) ? 'EQUIPPED' : 'EQUIP'}</button></div>`).join('')}</div>`
-      : `<div class="none" style="font-size:16px">You don't own any yet.</div>`;
-    $('hub-shop').innerHTML = `<div class="shopgrid"><div class="shopmain">
-        <div class="h2">SUPPLY SHOP<small>Items are always in stock.</small></div><div id="shop-items">${items}</div>
-        <div class="packs"><div class="h2" style="font-size:11px">BOOSTER PACKS<small>permanent upgrades for this run</small></div>${packs}</div></div>
-      <div class="shoprj"><div class="h2" style="font-size:10px;color:#e7c8ff">RIEMANN'S JOKERS</div>${offers}
-        <div class="h2" style="font-size:8px;color:#e7c8ff;margin-top:16px">YOUR JOKERS (${this.equipped.length}/2 EQUIPPED)</div>${owned}</div></div>`;
-  },
-
-  // ---------- menu & collection ----------
-  renderMenu() {
-    $('logo').innerHTML = [...'INTEGREAT!'].map((c, i) => `<span style="--i:${i}">${c}</span>`).join('');
-    const vals = [3, 1, 4, 1, 5], fan = $('menu-fan');
-    fan.innerHTML = vals.map((v, i) => { const t = i / 4 - .5; return `<div class="card" style="--x:${t * 300}px;--y:${Math.pow(t * 2, 2) * 18}px;--r:${t * 24}deg;z-index:${i}">${faceHTML({value: v})}</div>`; }).join('');
-    $('btn-coll').innerHTML = `COLLECTION <span style="color:#0c3a32">${this.discovered.size}/${RJ_IDS.length}</span>`;
-  },
-  renderCollection() {
-    $('coll-count').innerText = `${this.discovered.size}/${RJ_IDS.length}`;
-    $('coll-grid').innerHTML = RJ_IDS.map(id => this.discovered.has(id)
-      ? `<div class="cg">${rjCardHTML(id)}<div class="meta"><b>${RJ[id].name.toUpperCase()}</b>${RJ[id].desc}</div></div>`
-      : `<div class="cg">${darkCardHTML()}<div class="meta"><b>???</b>Buy this Riemann's Joker in a shop to discover it.</div></div>`).join('');
-  },
-
-  // ---------- toggles ----------
-  toggleGraph() {
-    const w = $('graph-win'); w.classList.toggle('collapsed');
-    $('graph-collapse').textContent = w.classList.contains('collapsed') ? '▸' : '▾';
-  },
-  toggleSettings() { const m = $('settings-modal'); m.classList.toggle('hidden'); if (!m.classList.contains('hidden')) this.renderSettings(); },
-  renderSettings() {
-    const S = [['hints', 'Enable hints', 'Show the antiderivative and evaluation preview.'], ['curve', 'Screen curvature', 'Rounded CRT glass and corner shading.'],
-      ['flicker', 'Flicker', 'Faint CRT brightness flicker.'], ['jitter', 'Analog jitter', 'Tiny sub-pixel horizontal wobble.'],
-      ['glow', 'Bloom & halation', 'Bright colours bleed through the scanlines.'], ['motion', 'Floating menus', 'Menus gently bob in place.']];
-    $('settings-body').innerHTML = S.map(([k, n, d]) => `<div class="set-row"><div><b>${n.toUpperCase()}</b><small>${d}</small></div><button class="tgl ${this.settings[k] ? 'on' : ''}" onclick="game.setSetting('${k}')"><i></i></button></div>`).join('') +
-      (this.scene === 'game' || this.scene === 'hub' ? `<button class="pbtn red" style="width:100%;margin-top:6px" onclick="game.toMenu()">ABORT RUN</button>` : '');
-  },
-  setSetting(k) {
-    this.settings[k] = !this.settings[k];
-    try { localStorage.setItem('integreat_settings', JSON.stringify(this.settings)); } catch (e) {}
-    this.applySettings(); this.renderSettings();
-  },
-  applySettings() {
-    const b = document.body.classList;
-    b.toggle('no-curve', !this.settings.curve); b.toggle('no-flicker', !this.settings.flicker); b.toggle('no-glow', !this.settings.glow); b.toggle('no-motion', !this.settings.motion);
-    this.hintsEnabled = this.settings.hints; this.updatePreview();
-  },
-  toggleHints() { this.setSetting('hints'); },
-
-  // ---------- graph ----------
-  renderGraph() {
-    const w = this.canvas.width = this.canvas.clientWidth, h = this.canvas.height = this.canvas.clientHeight;
-    if (!w || !h) return;
-    const ctx = this.ctx; ctx.clearRect(0, 0, w, h);
-    const bg = ctx.createLinearGradient(0, 0, 0, h); bg.addColorStop(0, '#150d2e'); bg.addColorStop(1, '#07040f'); ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
-    const scaleX = (w / 20) * this.pan.zoom, scaleY = scaleX, originX = w / 2 + this.pan.x, originY = h / 2 + this.pan.y;
-    const step = z => (1 / z <= 1) ? 1 : (Math.max(1, Math.floor(1.5 / z)) >= 5 ? 5 : Math.max(1, Math.floor(1.5 / z)) >= 2 ? 2 : 1);
-    ctx.strokeStyle = 'rgba(130,110,220,0.22)'; ctx.lineWidth = 1; ctx.font = '18px VT323, monospace'; ctx.fillStyle = '#9d95d0';
-    const xs = step(this.pan.zoom);
-    for (let v = Math.ceil(-originX / scaleX / xs) * xs; originX + v * scaleX <= w; v += xs) {
-      const x = originX + v * scaleX; ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke(); if (v) ctx.fillText(v, x - 4, originY + 18);
-    }
-    for (let v = Math.ceil((originY - h) / scaleY / xs) * xs; originY - v * scaleY >= 0; v += xs) {
-      const y = originY - v * scaleY; ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); if (v) ctx.fillText(v, originX - (8 + 7 * String(v).length), y + 5);
-    }
-    let line = '#38bdf8', grad = 'rgba(56,189,248,0.5)';
-    if (this.isExplosive) { line = '#fb7185'; grad = 'rgba(244,63,94,0.5)'; } else if (this.isTimed) { line = '#ffb300'; grad = 'rgba(255,179,0,0.5)'; }
-    ctx.strokeStyle = '#e8dfff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(originX, 0); ctx.lineTo(originX, h); ctx.moveTo(0, originY); ctx.lineTo(w, originY); ctx.stroke();
-    const f = this.currentFunction;
-    ctx.beginPath(); ctx.strokeStyle = line; ctx.lineWidth = 5; ctx.lineJoin = 'round'; ctx.shadowColor = line; ctx.shadowBlur = 16;
-    let started = false;
-    for (let px = 0; px < w; px += 2) { const py = originY - f.evaluate((px - originX) / scaleX) * scaleY; if (py < -1000 || py > h + 1000) { started = false; continue; } started ? ctx.lineTo(px, py) : (ctx.moveTo(px, py), started = true); }
-    ctx.stroke(); ctx.shadowBlur = 0;
-    if (this.slotA && this.slotB) {
-      const a = parseInt(this.slotA.value), b = parseInt(this.slotB.value);
-      if (a < b) {
-        const sx = originX + a * scaleX, ex = originX + b * scaleX, g = ctx.createLinearGradient(0, 0, 0, h);
-        g.addColorStop(0, grad); g.addColorStop(1, 'rgba(244,63,94,0.1)'); ctx.fillStyle = g;
-        ctx.beginPath(); ctx.moveTo(sx, originY);
-        for (let px = sx; px <= ex; px++) ctx.lineTo(px, originY - f.evaluate((px - originX) / scaleX) * scaleY);
-        ctx.lineTo(ex, originY); ctx.closePath(); ctx.fill();
-        ctx.strokeStyle = line; ctx.setLineDash([5, 5]); ctx.beginPath();
-        ctx.moveTo(sx, originY); ctx.lineTo(sx, originY - f.evaluate(a) * scaleY); ctx.moveTo(ex, originY); ctx.lineTo(ex, originY - f.evaluate(b) * scaleY);
-        ctx.stroke(); ctx.setLineDash([]);
-      }
-    }
-  },
-});
-
-/* =====================================================================
-   TUTORIAL SCENE  ·  a guided run that drives the real game
-   ===================================================================== */
-const TL = (terms, hp, hand, extra = {}) => ({terms, hp, hand: hand.map((v, i) => ({value: v, isJunk: !!(extra.junk && extra.junk.includes(i)), pairID: -1})), difficulty: 1, ...extra});
-const TUT_LEVELS = {
-  l1: () => TL([new Term(2, 0)], 10, [0, 5, 2, 3, 4]),
-  l2: () => TL([new Term(1, 1)], 8, [0, 4, 0, 6]),
-  l3: () => TL([new Term(2, 1), new Term(1, 0)], 16, [1, 3, 0, 2, 5]),
-  l4: () => TL([new Term(3, 2)], 34, [1, 2, 4, 0, 3, 1], {isTimed: true, timer: 150, junk: [2, 5]}),
-  l5: () => TL([new Term(1, 1), new Term(1, 0)], 6, [1, 3, 0, 4], {isExplosive: true}),
-  l6: () => TL([new Term(2, 1)], 21, [0, 1, 7, 8]),
-};
-const TOP = {x: 250, y: 140}, MID = {x: 590, y: 150}, LEFTLOW = {x: 250, y: 400}, HUBL = {x: 8, y: 410}, RIGHT = {x: 940, y: 230};
-
-const TUT = {
-  active: false, i: 0,
-  steps: [
-    {pos: {x: 480, y: 210}, level: 'l1', title: 'Welcome to Integreat!', ribbon: 'Tutorial: the basics',
-      body: "I'm Riemann, your guide. Integreat is a roguelike where you beat enemies with <b>definite integrals</b>. I'll walk you through everything: fighting, scoring, the calculator, items, Riemann's Jokers, the shop and optional rounds."},
-    {pos: MID, target: ['#enemy-win'], title: 'The enemy',
-      body: 'Every enemy is a function. This one is <span class="math">f(x) = 2</span>. Its <b>HP</b> is the area you have to deal. To hurt it you integrate <span class="math">f</span> between two bounds: <b>damage = area under the curve</b>.'},
-    {pos: {x: 590, y: 300}, target: ['#graph-win'], title: 'The graph',
-      body: "The graph shows the enemy. Scroll to zoom and drag to pan. When you set bounds, the area you're about to deal lights up. The ▾ button collapses the graph if you want the space."},
-    {pos: MID, target: ['#hand-layer'], title: 'Your hand',
-      body: 'Your cards are the numbers you can use as bounds. Every hand hides one or more <b>Perfect Pairs</b>: bounds whose areas add up to exactly the enemy\'s HP. The rest is <b>junk</b> meant to throw you off. Hover a card to lift it.'},
-    {pos: MID, target: ['#slot-a', '#slot-b'], title: 'Set the bounds',
-      body: "Put <b>0</b> in the lower bound <b>a</b> and <b>5</b> in the upper bound <b>b</b>. You can <b>drag</b> a card into a slot, or <b>click</b> a card to select it and then click a slot. Click a filled slot to send its card back.",
-      wait: () => game.slotA && game.slotB && +game.slotA.value === 0 && +game.slotB.value === 5, waitText: 'PUT 0 IN a AND 5 IN b'},
-    {pos: MID, target: ['#btn-integrate'], title: 'Integrate!',
-      body: 'The console uses the Fundamental Theorem of Calculus: <span class="math">∫₀⁵ 2 dx = F(5) − F(0) = 10 − 0 = 10</span>. That\'s exactly the enemy\'s HP. Press <b>INTEGRATE!</b>',
-      wait: e => e === 'levelDone', waitText: 'PRESS INTEGRATE'},
-    {pos: TOP, target: ['#score-box', '#mult-box'], title: 'Perfect Kill!',
-      body: 'Hitting <b>exactly 0 HP</b> is a <b>Perfect Kill</b>: you get your damage plus a big bonus (max HP × difficulty). Every attack also raises your <b>Mult</b> by 0.2 (0.1 per card). At the end of a round your score and mult turn into coins.'},
-    {pos: MID, level: 'l2', target: ['#hand-layer'], title: 'Overkill', ribbon: 'Tutorial: overkill',
-      body: 'Now <span class="math">f(x) = x</span> with 8 HP. 0 to 4 would be perfect, but this time try <b>0 and 6</b> to see an <b>Overkill</b>. The overkill penalty is proportional to the amount of extra damage you do relative to the enemy\'s max HP.',
-      wait: e => e === 'levelDone', waitText: 'FINISH THE ENEMY'},
-    {pos: TOP, target: ['#score-box'], title: 'Overkill penalty',
-      body: 'Overkills still kill, but they <b>cost score</b> instead of earning it, and the more you overshoot, the more you lose. A Perfect Kill is <b>always</b> possible with the cards you\'re dealt, so it\'s worth working out.'},
-    {pos: TOP, level: 'l3', target: ['#calc-btn'], title: 'The FTOC calculator', ribbon: 'Tutorial: the calculator',
-      body: 'Harder functions mean harder arithmetic. The <b>FTOC Calculator</b> lets you type <b>your own antiderivative</b>, and the console will then evaluate every pair of bounds with it. Open it now.',
-      wait: e => e === 'calcOpen', waitText: 'OPEN THE CALCULATOR'},
-    {pos: TOP, target: ['#calc-win'], title: 'Type your antiderivative',
-      body: 'This enemy is <span class="math">f(x) = 2x + 1</span>, so <span class="math">F(x) = x² + x</span>. Type <b>x²+x</b> on the keypad (or your keyboard) and press <b>SET F(x)</b>. If you type something wrong, the numbers will be wrong too!',
-      wait: e => e === 'calcSet', waitText: 'SET YOUR F(x)'},
-    {pos: TOP, target: ['#calculation-preview'], title: 'Use it',
-      body: 'Now the preview uses <b>your</b> F(x). It resets for every new enemy, since every enemy has a different F. This enemy has 16 HP and needs <b>two attacks</b>. Try bounds and find the two pairs that add up to 16. (Hints in Options and the Brainpower item show the true F(x) and override yours.)',
-      wait: e => e === 'levelDone', waitText: 'DEAL EXACTLY 16'},
-    {pos: LEFTLOW, level: 'l4', setup: () => { $('calc-win').classList.add('hidden'); Object.keys(game.inventory).forEach(k => game.inventory[k] = 1); game.renderPowerups(); }, target: ['#items-win'], title: 'Items', ribbon: 'Tutorial: items',
-      body: 'Here are one of each item, bought from the shop. <b>Trash</b> removes a junk card. <b>Hint</b> highlights a perfect pair (once per level). <b>Freeze</b> stops a timer for 15 sec. <b>Brain</b> shows the real evaluation for 100 sec. <b>Boost</b> triples a Perfect Kill. Use the <b>Hint</b> now.',
-      wait: (e, d) => e === 'itemUsed' && d === 'hint', waitText: 'USE QUICK HINT'},
-    {pos: LEFTLOW, target: ['#timer-container'], title: 'Timed enemies',
-      body: 'This enemy is <b>Timed</b>: when the clock hits 0, your round score resets and the next enemy arrives. Freeze buys you time. Finish it off using the highlighted pair, then deal the rest.',
-      wait: e => e === 'levelDone', waitText: 'BEAT THE ENEMY'},
-    {pos: MID, level: 'l5', target: ['#explosive-badge'], title: 'Explosive enemies', ribbon: 'Tutorial: danger',
-      body: '<b>Explosive</b> enemies punish mistakes: overkill one and it <b>detonates</b>, wiping your whole round score. Kill this one exactly (it has 6 HP and <span class="math">F(x) = x²/2 + x</span>).',
-      wait: e => e === 'levelDone', waitText: 'DEFEAT THE EXPLOSIVE'},
-    {pos: MID, target: ['#level-display'], title: 'Bosses',
-      body: 'Every <b>3rd round is a Boss Round</b>: a single explosive boss, and later sometimes timed too. Overkill a boss and <b>the run ends</b>. Running out of cards, or being left with cards that all have the same value, also ends the run.'},
-    {pos: LEFTLOW, level: 'l6', setup: () => { game.ownedRJ = ['trojan', 'gamble']; game.equipped = ['trojan', 'gamble']; game.rjUsed = {}; game.renderPowerups(); }, target: ['#rj-slots'], title: "Riemann's Jokers", ribbon: "Tutorial: Riemann's Jokers",
-      body: "These dark cards are <b>Riemann's Jokers</b>: powerful effects you can use <b>once per round</b>. You can equip two at a time. No pair in this hand reaches 21 HP, so click <b>Trojan Horse</b>, then click the big card to play it and set <b>a = 2, b = 5</b>.",
-      wait: (e, d) => e === 'rjPlayed' && d === 'trojan', waitText: 'PLAY TROJAN HORSE'},
-    {pos: LEFTLOW, target: ['#btn-integrate'], title: 'Hidden inside the horse',
-      body: 'Trojan Horse loaded your chosen bounds straight into the console without spending any cards. Integrate to finish the enemy. Once used, a Riemann\'s Joker sits greyed out until the next round.',
-      wait: e => e === 'levelDone', waitText: 'INTEGRATE'},
-    {pos: RIGHT, setup: () => { game.roundScore = Math.max(game.roundScore, 420); game.displayRoundScore = game.roundScore; game.updateGlobalUI(); game.showCashout('main'); }, title: 'Cashing out', ribbon: 'Tutorial: the hub',
-      body: 'When a round ends you <b>cash out</b>: Round Score × Mult ÷ 100 = coins. Booster packs can add more on top. Press <b>CONTINUE</b> to head to your hub.',
-      wait: e => e === 'hubOpen', waitText: 'PRESS CONTINUE'},
-    {pos: HUBL, setup: () => { TUT.fakeOptionals(); }, target: ['#hub-rounds .blind'], title: 'Your hub',
-      body: 'Between rounds you choose your next <b>blind</b>. The left side shows the next main rounds; bosses come every third round. You can only play the one marked <b>UP NEXT</b>, and the others are a preview.'},
-    {pos: HUBL, target: ['#hub-rounds .blind.opt'], title: 'Optional rounds',
-      body: 'Teal blinds are <b>optional rounds</b>: very hard levels with <b>win conditions</b> (perfect kill everything, reach a score, don\'t detonate, beat a time limit...) and <b>game modifiers</b> like Taxed Overkill or Fog. Win for a big coin reward. Fail and you just come back here: <b>the run goes on</b>.'},
-    {pos: HUBL, setup: () => { game.coins = Math.max(game.coins, 40); game.stock = {packs: ['jesters', 'fatality', 'interest'], rj: ['diffuser', 'taylor']}; game.updateGlobalUI(); }, target: ['#shop-tab'], title: 'The shop',
-      body: 'Click the <b>SHOP</b> tab on the right. It expands and the blinds collapse. Your coins always stay on the left.',
-      wait: e => e === 'shopOpen', waitText: 'OPEN THE SHOP'},
-    {pos: HUBL, target: ['#shop-items'], title: 'Items and boosters',
-      body: '<b>Items</b> are always for sale. <b>Booster packs</b> only appear sometimes and give permanent upgrades for the run: Court Jesters (more Jokers in your hand, max 10%), Fatality (execute weak enemies, from round 5) and Compound Interest. I gave you 40 coins: buy something!'},
-    {pos: HUBL, target: ['.shoprj'], title: "Buying Riemann's Jokers",
-      body: "Riemann's Jokers turn up in this thin column by chance. <b>Hover a card</b> to read what it does. You keep the ones you buy for the whole run. Use <b>EQUIP</b> to choose your two. Each new one you buy goes into the <b>Collection</b> on the main menu."},
-    {pos: {x: 480, y: 250}, title: "You're ready!",
-      body: "That's everything: perfect pairs, overkills, the calculator, items, explosives and bosses, Riemann's Jokers, the hub, optional rounds and the shop. Good luck, and may your bounds be true."},
-  ],
-  pausesTimers() { return this.active && !this.cur().wait; },
-  cur() { return this.steps[this.i]; },
-  start() {
-    game.closeOverlays(); game.token++; game.freshRun('tutorial'); game.round = 1; game.levelsPerRound = 1; game.levelInRound = 1;
-    this.active = true; game.setScene('game'); this.go(0);
-  },
-  go(i) {
-    this.i = i; const s = this.cur();
-    document.querySelectorAll('.tut-glow').forEach(e => e.classList.remove('tut-glow'));
-    if (s.level) { game.loadData(TUT_LEVELS[s.level]()); }
-    if (s.setup) s.setup();
-    if (s.ribbon) $('tutorial-msg').innerText = s.ribbon;
-    const b = $('tutorial-bubble'); b.classList.remove('hidden'); b.style.left = s.pos.x + 'px'; b.style.top = s.pos.y + 'px';
-    const w = $('tut-wrap'); w.style.animation = 'none'; void w.offsetWidth; w.style.animation = '';
-    $('tut-step').innerText = `${i + 1}/${this.steps.length}`;
-    $('tut-title').innerText = s.title; $('tut-body').innerHTML = s.body;
-    $('tut-wait').innerText = s.wait ? s.waitText || '' : '';
-    $('tut-next').classList.toggle('hidden', !!s.wait);
-    $('tut-next').innerText = i === this.steps.length - 1 ? 'FINISH' : 'NEXT';
-    setTimeout(() => this.point(), 450);
-    if (s.wait && s.wait('check')) setTimeout(() => this.advance(), 300);
-  },
-  point() {
-    const s = this.cur(), arrow = $('tut-arrow'); arrow.classList.add('hidden');
-    if (!this.active || !s.target) return;
-    const app = $('app-scaler').getBoundingClientRect(), sc = game.getScale();
-    let first = null;
-    s.target.forEach(sel => { const el = document.querySelector(sel); if (el && el.offsetParent !== null) { el.classList.add('tut-glow'); first = first || el; } });
-    if (first) {
-      const r = first.getBoundingClientRect();
-      arrow.style.left = ((r.left + r.width / 2 - app.left) / sc - 11) + 'px';
-      arrow.style.top = Math.max(0, (r.top - app.top) / sc - 34) + 'px';
-      arrow.classList.remove('hidden');
-    }
-  },
-  next() { if (!this.cur().wait) this.advance(); },
-  advance() { if (this.i + 1 < this.steps.length) this.go(this.i + 1); else this.finish(); },
-  on(evt, data) {
-    if (!this.active) return;
-    const s = this.cur();
-    if (s.wait && s.wait(evt, data)) { s.wait = s.wait; this.advanceSoon(); }
-    else if (evt === 'slot' || evt === 'shopOpen' || evt === 'hubOpen') setTimeout(() => this.point(), 80);
-  },
-  advanceSoon() { const idx = this.i; setTimeout(() => { if (this.active && this.i === idx) this.advance(); }, 700); },
-  retry(reason) {
-    banner('TRY AGAIN', reason.toUpperCase(), 'fail');
-    let j = this.i; while (j > 0 && !this.steps[j].level) j--;
-    setTimeout(() => this.active && this.go(j), 900);
-  },
-  fakeOptionals() {
-    game.opts = [
-      {type: 'classic', name: 'Precision Trial', levels: 3, difficulty: 4, wins: ['perfectAll'], mods: ['perfectCoin', 'fog'], bossTypes: [], scoreTarget: 500, timeLimit: 140, reward: 14, status: null},
-      {type: 'boss', name: 'The Twin Fuse', levels: 1, difficulty: 4, wins: ['bossExplosive', 'bossTimed'], mods: ['overkillCoin'], bossTypes: ['explosive', 'timed'], scoreTarget: 500, timeLimit: 0, reward: 20, status: null},
-    ];
-    game.renderRounds(); game.renderStatus();
-  },
-  stop() {
-    this.active = false; $('tutorial-bubble').classList.add('hidden'); $('tut-arrow').classList.add('hidden'); $('tutorial-msg').innerText = '';
-    document.querySelectorAll('.tut-glow').forEach(e => e.classList.remove('tut-glow'));
-  },
-  quit() { game.toMenu(); },
-  finish() { game.toMenu(); banner('TUTORIAL COMPLETE', 'NOW START A REAL RUN', 'win'); },
-};
-
-window.TUT = TUT;
-
-/* =====================================================================
-   BOOT
-   ===================================================================== */
-hydrateSprites();
-['app-scaler', 'screen'].forEach(id => $(id).addEventListener('scroll', e => { e.target.scrollTop = 0; e.target.scrollLeft = 0; }));
-$('joker-grid').innerHTML = [0,1,2,3,4,5,6,7,8,9].map(n => `<button onclick="game.selectJokerValue(${n})">${n}</button>`).join('');
-const game = new Game();
-BG.init(); MOTES.init();
-game.setScene('menu');
-(function frame(t) { BG.frame(t); MOTES.frame(t); FX.frame(t); game.loop(t); requestAnimationFrame(frame); })(performance.now());
-
-</script>
-</body>
+    <script src="game.js"></script>
+  </body>
 </html>
