@@ -6,6 +6,7 @@
     <title>Integreat! - Calculus Roguelike</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://unpkg.com/lucide@latest"></script>
+    <link rel='stylesheet' href='https://cdn-uicons.flaticon.com/3.0.0/uicons-regular-rounded/css/uicons-regular-rounded.css'>
     
     <!-- MathJax Configuration -->
     <script>
@@ -115,6 +116,23 @@
             100% { transform: scale(3); opacity: 0; filter: brightness(10) blur(10px); }
         }
 
+        /* Blink Animation */
+        .blink-anim {
+            animation: blink-animation 1s infinite steps(1); 
+        }
+
+        .blink-anim-fast {
+            animation: blink-animation 0.5s infinite steps(1);
+        }
+
+        @keyframes blink-animation {
+            0% { visibility: visible; }
+            49% { visibility: visible; }
+            50% { visibility: hidden; }
+            99% { visibility: hidden; }
+            100% { visibility: visible; }
+        }
+
         /* Screen Flashes */
         .flash-red { animation: flashRed 0.5s ease-out forwards; }
         @keyframes flashRed {
@@ -179,16 +197,11 @@
                     <!-- Round Info -->
                     <div class="flex flex-col items-center min-w-[80px]">
                         <div class="text-[10px] text-slate-400 uppercase tracking-widest font-bold">Round</div>
-                        <div class="flex gap-1 text-2xl font-bold text-white items-baseline">
+                        <div class="flex gap-1 text-2xl font-bold text-white">
                             <span id="round-display">1</span> 
                             <span>
                                 <div class="text-[8px] text-slate-500 uppercase tracking-widest font-bold" style="text-align: center; line-height: normal; transform: translateY(2px);">Level</div>
                                 <div class="text-sm text-slate-500" style="text-align: center;" id="level-display">1/5</div>
-                            </span>
-                            <!-- Timer (Hidden unless Timed Mode) -->
-                            <span id="timer-container" class="hidden ml-2 flex items-center gap-1 text-rose-500">
-                                <i data-lucide="timer" class="w-4 h-4"></i>
-                                <span id="timer-display" class="font-mono text-xl">00</span>
                             </span>
                         </div>
                     </div>
@@ -237,7 +250,7 @@
                             <div class="flex items-center gap-2">
                                 <div class="text-xs text-rose-400 font-bold uppercase tracking-widest">Enemy Function</div>
                                 <span id="explosive-badge" class="hidden px-2 py-0.5 bg-rose-600 text-white text-[10px] font-bold rounded uppercase tracking-wider animate-pulse">Explosive</span>
-                                <span id="timed-badge" class="hidden px-2 py-0.5 bg-amber-600 text-white text-[10px] font-bold rounded uppercase tracking-wider">Timed</span>
+                                <span id="timed-badge" class="hidden px-2 py-0.5 bg-amber-600 text-white text-[10px] font-bold rounded uppercase tracking-wider blink-anim">Timed</span>
                             </div>
                             <div id="function-display" class="text-3xl font-bold text-white font-serif italic tracking-wide mt-1">f(x) = ?</div>
                         </div>
@@ -268,7 +281,13 @@
                         <div class="absolute bottom-4 left-4 pointer-events-none text-xs text-slate-600 opacity-50 group-hover:opacity-100 transition-opacity">
                             Scroll to Zoom • Drag to Pan
                         </div>
-                        
+
+                        <!-- Timer (Hidden unless Timed Mode) -->
+                        <span id="timer-container" class="absolute top-4 left-4 hidden ml-2 flex items-center gap-1 text-rose-500">
+                            <i data-lucide="timer" class="w-4 h-4"></i>
+                            <span id="timer-display" class="font-mono text-xl">00</span>
+                        </span>
+                    
                         <!-- Brainpower Active Indicator -->
                         <div id="brainpower-indicator" class="hidden absolute top-4 left-4 flex flex-col items-start gap-1">
                             <div class="px-3 py-1 bg-purple-600 text-white text-xs font-bold rounded shadow-lg animate-pulse flex items-center gap-2">
@@ -451,7 +470,7 @@
 
         <!-- SHOP / ROUND END SCREEN -->
         <div id="shop-screen" class="hidden absolute inset-0 bg-slate-950 z-40 flex items-center justify-center">
-            <div class="max-w-4xl w-full p-8 bg-slate-900 border border-slate-700 rounded-3xl shadow-2xl text-center relative overflow-hidden flex flex-col max-h-[90vh]">
+            <div class="max-w-4xl w-full p-8 bg-slate-900 border border-slate-700 rounded-3xl shadow-2xl text-center relative overflow-visible flex flex-col max-h-[90vh]">
                 <!-- Decorative BG -->
                 <div class="absolute inset-0 bg-[url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0MCIgaGVpZ2h0PSI0MCIgdmlld0JveD0iMCAwIDQwIDQwIj48ZyBmaWxsLXJ1bGU9ImV2ZW5vZGQiPjxwYXRoIGQ9Ik0wIDQwaDQwVjBIMHY0MHptMjAgMjBWMjBoMjB2MjBIMjB6IiBmaWxsPSIjMWUyOTNiIiBmaWxsLW9wYWNpdHk9IjAuMSIvPjwvZz48L3N2Zz4=')] opacity-20"></div>
 
@@ -711,7 +730,7 @@
                     }
                 }
 
-                // Check for Overlapping Pairs (Integral Rule: a->b + b->c = a->c)
+/*                 // Check for Overlapping Pairs (Integral Rule: a->b + b->c = a->c)
                 // If found, mark the 'b's as junk and create a new logical pair id for a and c
                 for (let i = 0; i < generatedPairs.length; i++) {
                     for (let j = 0; j < generatedPairs.length; j++) {
@@ -730,7 +749,39 @@
                             generatedPairs[j].id = newID;
                         }
                     }
+                } */
+                let currentAntiderivID = 1;
+
+
+                let fixed = false;
+                function fixPairs() {
+                    for (let i = 0; i < generatedPairs.length; i++) {
+                        for (let j = 0; j < generatedPairs.length; j++) {
+                            if (i === j) continue;
+                            if (generatedPairs[i].a === generatedPairs[i].b) continue;
+                            if (generatedPairs[j].a === generatedPairs[j].b) continue;
+                            
+                            // Check if Pair I ends where Pair J starts (or vice versa)
+                            if (generatedPairs[i].b === generatedPairs[j].a) {
+                                // Overlap found! i: a->b, j: b->c
+
+                                const iA = generatedPairs[i].a, iB = generatedPairs[i].b;
+                                const jA = generatedPairs[j].a, jB = generatedPairs[j].b;
+
+                                // Remove overlaping pairs, then create a new good pair and a new junk pair
+                                generatedPairs.splice(i, 1); generatedPairs.splice(j > i ? j-1 : j, 1);
+                                generatedPairs.push({ a: iA, b: jB, id: currentPairID++ });
+                                generatedPairs.push({ a: iB, b: jA, id: -1, aJunk: true, bJunk: true });
+                                console.log("hi");
+                                
+                                return;
+                            }
+                        }
+                    }
+                    fixed = true;
                 }
+
+                while (!fixed) { fixPairs(); console.log(fixed); }
 
                 // Push to hand
                 generatedPairs.forEach(p => {
@@ -924,7 +975,7 @@
                     this.mult = 1.0;
                     this.round = 2; 
                     this.levelInRound = 1; 
-                    const bossData = LevelGenerator.generate(3, true, ['explosive', 'timed']); 
+                    const bossData = LevelGenerator.generate(3, true, ['explosive']); 
                     this.loadData(bossData);
                     document.getElementById('shop-screen').classList.add('hidden');
                     this.showTutorialPopup("BOSS BATTLE", "This is an <b>Explosive Boss</b>.<br><br>You <b>MUST</b> hit 0 HP exactly. If you overkill an Explosive Boss, the run ends immediately.<br><br>Calculate carefully!");
@@ -1119,6 +1170,8 @@
                 
                 plusVfx.innerHTML = `+${earned}`;
                 plusVfx.style.opacity = "1";
+                plusVfx.style.animationName = "none";
+                void plusVfx.offsetWidth; // Trigger reflow
                 plusVfx.style.animation = "floatUpFade 1.5s forwards";
 
                 const newCoins = this.coins + earned;
@@ -1308,17 +1361,28 @@
             }
 
             useFreeze() {
-                if (this.inventory.freeze <= 0 || !this.isTimed) return;
+                if (this.inventory.freeze <= 0) return;
+                if (!this.isTimed) {
+                    spawnFloatingText("ENEMY IS NOT TIMED!", window.innerWidth/2, window.innerHeight - 200, 'text-slate-400');
+                    return;
+                }
+                if (this.freezeActive) {
+                    spawnFloatingText("ALREADY ACTIVE!", window.innerWidth/2, window.innerHeight - 200, 'text-slate-400');
+                    return;
+                }
                 this.inventory.freeze--;
                 this.freezeActive = true;
                 this.freezeTimer = 15;
-                spawnFloatingText("TIME FROZEN!", window.innerWidth/2, window.innerHeight - 200, 'text-cyan-400');
+                spawnFloatingText("TIME FROZEN FOR 15 SECONDS!", window.innerWidth/4, window.innerHeight - 200, 'text-cyan-400');
                 this.renderPowerups();
             }
 
             useBrainpower() {
                 if (this.inventory.brainpower <= 0) return;
-                if (this.brainpowerActive) return;
+                if (this.brainpowerActive) {
+                    spawnFloatingText("ALREADY ACTIVE!", window.innerWidth/2, window.innerHeight - 200, 'text-slate-400');
+                    return;
+                }
                 this.inventory.brainpower--;
                 this.brainpowerActive = true;
                 this.brainpowerTimer = 100;
@@ -1330,7 +1394,10 @@
 
             useBooster() {
                 if (this.inventory.booster <= 0) return;
-                if (this.boosterActive) return;
+                if (this.boosterActive) {
+                    spawnFloatingText("ALREADY ACTIVE!", window.innerWidth/2, window.innerHeight - 200, 'text-slate-400');
+                    return;
+                }
                 this.inventory.booster--;
                 this.boosterActive = true;
                 spawnFloatingText("BOOSTER ACTIVE!", window.innerWidth/2, window.innerHeight - 200, 'text-yellow-400');
@@ -1345,7 +1412,7 @@
                     if (this.inventory[key] <= 0) return;
                     const btn = document.createElement('button');
                     btn.className = `w-full bg-slate-700 hover:bg-slate-600 border border-slate-600 rounded p-2 flex items-center justify-between group transition-all mb-1 ${disabled ? 'opacity-50 cursor-not-allowed' : ''}`;
-                    if (!disabled) btn.onclick = action;
+                    btn.onclick = action;
                     btn.title = title;
                     btn.innerHTML = `
                         <div class="flex items-center gap-2">
@@ -1359,7 +1426,7 @@
 
                 createBtn('trash', 'trash-2', 'rose', 'Trash', () => this.useTrash());
                 createBtn('hint', 'lightbulb', 'yellow', 'Hint', () => this.useHint(), this.hintUsedThisLevel);
-                createBtn('freeze', 'snowflake', 'cyan', 'Freeze', () => this.useFreeze(), !this.isTimed);
+                createBtn('freeze', 'snowflake', 'cyan', 'Freeze', () => this.useFreeze(), !this.isTimed || this.freezeActive);
                 createBtn('brainpower', 'brain-circuit', 'purple', 'Brain', () => this.useBrainpower(), this.brainpowerActive);
                 createBtn('booster', 'zap', 'yellow', 'Boost', () => this.useBooster(), this.boosterActive);
                 
@@ -1507,7 +1574,6 @@
                 // 1. Damage VFX
                 const w = window.innerWidth; const h = window.innerHeight;
                 spawnFloatingText(`-${toMixed(damage)}`, w/2, h/2 - 50, 'text-orange-400');
-                this.shakeScreen(15, 200);
 
                 if (overkill > 0.01) {
                     // Overkill
@@ -1517,6 +1583,8 @@
                     const penaltyMult = 1 + (pct * difficultyFactor); 
                     const deduction = Math.ceil(overkill * penaltyMult); 
                     scoreChange = -deduction;
+
+                    this.shakeScreen(30, 400);
                     
                     const overlay = document.getElementById('flash-overlay');
                     overlay.classList.add('flash-red');
@@ -1532,6 +1600,8 @@
                     isPerfectKill = true;
                     let bonus = Math.floor(this.maxHP * 1 * Math.max(1, this.difficulty)); 
                     scoreChange = intDamage + bonus;
+
+                    this.shakeScreen(30, 200);
                     
                     // Booster?
                     if (this.boosterActive) {
@@ -1551,6 +1621,7 @@
                 } else {
                     // Normal Hit
                     scoreChange = intDamage;
+                    this.shakeScreen(15, 200);
                     logMsg = `<span class="text-sky-400 font-bold">HIT!</span> ${toMixed(damage)} Dmg (<span class="text-emerald-300">+${scoreChange} Score</span>)`;
                 }
 
@@ -1601,8 +1672,8 @@
             checkLoseConditions() {
                 // 1. Ran out of cards
                 if (this.hand.length < 2 && this.enemyHP > 0.01) {
-                     this.triggerGameOver("Ran out of cards");
-                     return;
+                    setTimeout(() => this.triggerGameOver("Ran out of cards"), 1500);
+                    return;
                 }
                 
                 // 2. 2 cards left with same value (Width 0)
@@ -1613,7 +1684,7 @@
                     if (this.hand[0].isJoker || this.hand[1].isJoker) return;
                     
                     if (v1 === v2) {
-                         this.triggerGameOver("Stalemate: Cards Equal Value");
+                        setTimeout(() => this.triggerGameOver("Stalemate: Cards Equal Value"), 1500);
                     }
                 }
             }
@@ -1652,7 +1723,7 @@
 
             drawLoop(timestamp) {
                 // Update Timers
-                if (this.mode === 'run' && !document.getElementById('start-screen').classList.contains('hidden') === false) {
+                if ((this.mode === 'run' || this.mode === 'tutorial') && !document.getElementById('start-screen').classList.contains('hidden') === false) {
                     // Delta time approach would be better but keeping simple 60fps assumption for now
                     // Just decrementing counters roughly every frame (16ms)
                     
@@ -1664,6 +1735,7 @@
                             this.brainpowerActive = false;
                             document.getElementById('brainpower-indicator').classList.add('hidden');
                             this.updatePreview();
+                            this.renderPowerups();
                         }
                     }
 
@@ -1672,6 +1744,7 @@
                         this.freezeTimer -= 0.016;
                         if (this.freezeTimer <= 0) {
                             this.freezeActive = false;
+                            this.renderPowerups()
                         }
                     }
 
@@ -1680,8 +1753,8 @@
                         this.levelTimer -= 0.016;
                         const tDisplay = document.getElementById('timer-display');
                         tDisplay.innerText = Math.ceil(this.levelTimer);
-                        if (this.levelTimer <= 10) tDisplay.classList.add('animate-pulse');
-                        else tDisplay.classList.remove('animate-pulse');
+                        if (this.levelTimer <= 10) tDisplay.classList.add('blink-anim-fast');
+                        else tDisplay.classList.remove('blink-anim-fast');
 
                         if (this.levelTimer <= 0) {
                             this.handleTimeout();
@@ -1696,12 +1769,13 @@
             }
 
             handleTimeout() {
+                spawnFloatingText("TIME'S UP!", window.innerWidth/2, window.innerHeight/2 - 100, 'text-rose-500 font-black');
+                spawnFloatingText("SCORE RESET", window.innerWidth/2, window.innerHeight/2, 'text-rose-500 font-black', 400);
+                this.roundScore = 0;
+                this.updateGlobalUI();
                 if (this.isBoss && this.currentBossTypes.includes('timed')) {
-                    this.triggerGameOver("Time Limit Exceeded");
+                    setTimeout(() => this.triggerGameOver("Time Limit Exceeded"), 1500);
                 } else {
-                    spawnFloatingText("TIME'S UP!", window.innerWidth/2, window.innerHeight/2, 'text-rose-500 font-black');
-                    this.roundScore = 0;
-                    this.updateGlobalUI();
                     this.levelInRound++;
                     this.nextLevel();
                 }
@@ -1900,6 +1974,14 @@
                     ctx.fillStyle = "#64748b"; ctx.font = "12px monospace"; ctx.fillText(val, originX - (8 + 6 * val.toString().length), y + 4);
                 }
 
+                // Set up color
+                let lineColor; let gradientColor;
+                switch (true) {
+                    case (this.isExplosive): lineColor = "#fb7185"; gradientColor = "rgba(244, 63, 94, 0.5)"; break;
+                    case (this.isTimed): lineColor = "#ffb300"; gradientColor = "rgba(255, 179, 0, 0.5)"; break;
+                    default: lineColor = "#38bdf8"; gradientColor = "rgba(56, 189, 248, 0.5)";
+                }
+
                 // Draw Axes
                 ctx.strokeStyle = "#94a3b8";
                 ctx.lineWidth = 2;
@@ -1910,7 +1992,7 @@
 
                 // Draw Function
                 ctx.beginPath();
-                ctx.strokeStyle = this.isExplosive ? "#fb7185" : "#38bdf8"; 
+                ctx.strokeStyle = lineColor;
                 ctx.lineWidth = 4;
                 
                 let startDraw = false;
@@ -1943,7 +2025,7 @@
                         const endX = originX + b * scaleX;
 
                         const grad = ctx.createLinearGradient(0, 0, 0, h);
-                        grad.addColorStop(0, this.isExplosive ? "rgba(244, 63, 94, 0.5)" : "rgba(56, 189, 248, 0.5)"); 
+                        grad.addColorStop(0, gradientColor); 
                         grad.addColorStop(1, "rgba(244, 63, 94, 0.1)");
 
                         ctx.fillStyle = grad;
@@ -1961,7 +2043,7 @@
                         ctx.closePath();
                         ctx.fill();
 
-                        ctx.strokeStyle = this.isExplosive ? "#fb7185" : "#38bdf8";
+                        ctx.strokeStyle = lineColor;
                         ctx.setLineDash([5, 5]);
                         ctx.beginPath();
                         ctx.moveTo(startX, originY); ctx.lineTo(startX, originY - this.currentFunction.evaluate(a)*scaleY);
