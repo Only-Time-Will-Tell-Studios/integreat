@@ -1,7 +1,6 @@
-/* INTEGREAT!  -  a calculus roguelike */
-
+/* INTEGREAT!  -  a calculus roguelike by Rohan Inampudi */
 /* =====================================================================
-   assets, background, screen effects
+   INTEGREAT!  ·  assets, background, screen effects
    ===================================================================== */
 const $ = (id) => document.getElementById(id);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -71,6 +70,20 @@ function makeSprite(rows, scale = 4) {
   return c.toDataURL();
 }
 const SPR_DEF = {
+  star: [
+    '.....ww.....',
+    '.....ww.....',
+    '....wyyw....',
+    '....wyyw....',
+    'wwwwyyyywwww',
+    '.wyyyyyyyyw.',
+    '..wyyyyyyw..',
+    '...yyyyyy...',
+    '..wyyyyyyw..',
+    '..yyyYYyyy..',
+    '.yyY....Yyy.',
+    '.YY......YY.',
+  ],
   coin: ['..yyyy..', '.yywyyY.', 'yywyyyYY', 'ywyyYyYY', 'ywyyYyYY', 'yyyyYyYY', '.yyyyYY.', '..YYYY..'],
   trash: ['...ee...', 'eeeeeeee', '.llllll.', '.lElElE.', '.lElElE.', '.lElElE.', '.lElElE.', '..llll..'],
   bulb: ['..yyyy..', '.yywyyy.', 'yywyyyyy', 'yyyyyyyy', '.yyyyyy.', '..yYYy..', '..eEEe..', '...EE...'],
@@ -3591,7 +3604,7 @@ const clashes = (list, id, table) => table.some((p) => p.includes(id) && list.so
 
 // ---------- items (one-time power-ups) ----------
 const ITEMS = {
-  trash: { name: 'Trash Can', label: 'Trash', art: 'trash', cost: 2, desc: 'Remove 1 junk card.' },
+  trash: { name: 'Trash Can', label: 'Trash', art: 'trash', cost: 2, desc: 'Remove 1 junk card, from a bound first.' },
   hint: { name: 'Quick Hint', label: 'Hint', art: 'bulb', cost: 3, desc: 'Highlight a perfect pair. Can only be used once per level.' },
   freeze: { name: 'Freeze Clock', label: 'Freeze', art: 'snow', cost: 4, desc: 'Stop time for 15 sec.' },
   brainpower: { name: 'Brainpower', label: 'Brain', art: 'brain', cost: 5, desc: 'Show evaluation and antiderivatives for 25 sec.' },
@@ -3613,7 +3626,7 @@ const RARITY = {
   common: { name: 'Common', color: '#9fd0ff', weight: 68, inf: 5 },
   rare: { name: 'Rare', color: '#ff6b7a', weight: 26, inf: 9 },
   epic: { name: 'Epic', color: '#c77dff', weight: 7, inf: 16 },
-  legendary: { name: 'Legendary', color: '#ffd23f', weight: 1.4, inf: 45 },
+  legendary: { name: 'Legendary', color: '#ffd23f', weight: 1.4, inf: 90 },
 };
 const RARITY_ORDER = Object.keys(RARITY);
 const RJ = {
@@ -3632,6 +3645,7 @@ const RJ = {
     rarity: 'common',
     art: 'defuse',
     cost: 10,
+    uses: 3,
     bd: '#b6ffcf',
     bg1: '#0e3a24',
     bg2: '#04120a',
@@ -3642,6 +3656,7 @@ const RJ = {
     rarity: 'common',
     art: 'dice',
     cost: 9,
+    uses: 3,
     bd: '#ffb3c7',
     bg1: '#4a0c24',
     bg2: '#12030a',
@@ -3652,6 +3667,7 @@ const RJ = {
     rarity: 'common',
     art: 'rewind',
     cost: 13,
+    uses: 2,
     bd: '#a8e8ff',
     bg1: '#0a2e40',
     bg2: '#020c12',
@@ -3662,6 +3678,7 @@ const RJ = {
     rarity: 'common',
     art: 'squeeze',
     cost: 15,
+    uses: 2,
     bd: '#e7c8ff',
     bg1: '#2c1244',
     bg2: '#0a0412',
@@ -3672,6 +3689,7 @@ const RJ = {
     rarity: 'common',
     art: 'gift',
     cost: 11,
+    uses: 2,
     bd: '#fff0a8',
     bg1: '#423408',
     bg2: '#120e02',
@@ -3682,6 +3700,7 @@ const RJ = {
     rarity: 'common',
     art: 'plusc',
     cost: 8,
+    uses: 2,
     bd: '#ffc8a8',
     bg1: '#44190a',
     bg2: '#120602',
@@ -3692,6 +3711,7 @@ const RJ = {
     rarity: 'common',
     art: 'parts',
     cost: 12,
+    uses: 3,
     bd: '#c8d4ff',
     bg1: '#122046',
     bg2: '#040812',
@@ -3703,6 +3723,7 @@ const RJ = {
     rarity: 'rare',
     art: 'hat',
     cost: 20,
+    uses: 2,
     bd: '#ffd0f0',
     bg1: '#4a0e3c',
     bg2: '#140310',
@@ -3723,6 +3744,7 @@ const RJ = {
     rarity: 'rare',
     art: 'cantor',
     cost: 22,
+    uses: 2,
     bd: '#d8e0ff',
     bg1: '#1c2466',
     bg2: '#060820',
@@ -3733,6 +3755,7 @@ const RJ = {
     rarity: 'rare',
     art: 'target',
     cost: 24,
+    uses: 2,
     bd: '#ffe08a',
     bg1: '#4a3a06',
     bg2: '#141002',
@@ -3743,6 +3766,7 @@ const RJ = {
     rarity: 'rare',
     art: 'infinity',
     cost: 18,
+    uses: 2,
     bd: '#a8f4ff',
     bg1: '#06384a',
     bg2: '#021016',
@@ -3805,6 +3829,7 @@ const RJ = {
     rarity: 'legendary',
     art: 'zeta0',
     cost: 160,
+    gems: 8,
     bd: '#fff0b0',
     bg1: '#6a4a00',
     bg2: '#1a1000',
@@ -3815,6 +3840,7 @@ const RJ = {
     rarity: 'legendary',
     art: 'euler',
     cost: 190,
+    gems: 12,
     bd: '#ffffff',
     bg1: '#5a3a8a',
     bg2: '#100620',
@@ -4091,6 +4117,10 @@ const INF_SPAN = 3; // in Infinity Mode, "the rest of the round" means this many
 const INF_RESTOCK = 5; // the Infinity Mode shop restocks every 5 levels
 const infinite = () => !!window.game && window.game.infinity;
 // the same cards, worded for the mode being played
+const rjUses = (id) => RJ[id].uses || 1;
+// the small print under a card: how often, and at what price
+const rjLimit = (id) =>
+  infinite() ? '' : (rjUses(id) > 1 ? `${rjUses(id)} uses per round` : 'Once per round') + (RJ[id].gems ? ` · ${RJ[id].gems} gems each time` : '');
 const rjDesc = (id) =>
   infinite()
     ? RJ[id].desc
@@ -4109,102 +4139,80 @@ const modDesc = (m) =>
    JUICE  ·  fire, embers, card flights, button sparks, idle life
    Everything here is decoration: turning "Extra juice" off in Options stops it.
    ===================================================================== */
-// ---------- pixel fire: tongues of flame that rise from the top edge of a box ----------
+// ---------- flames inside a box: two flat colours, licking upward behind the numbers ----------
 class Fire {
-  constructor(host, palette) {
-    this.W = 62;
-    this.H = 16;
+  constructor(host, outer, inner) {
     this.c = document.createElement('canvas');
-    this.c.width = this.W;
-    this.c.height = this.H;
     this.c.className = 'fire';
     this.host = host;
-    host.appendChild(this.c);
+    host.insertBefore(this.c, host.firstChild);
     this.x = this.c.getContext('2d');
-    this.im = this.x.createImageData(this.W, this.H);
-    this.pal = palette;
+    this.outer = outer;
+    this.inner = inner;
     this.power = 0;
     this.target = 0;
     this.t = 0;
-    this.grid = Float32Array.from({ length: 32 * 32 }, Math.random);
+    this.grid = Float32Array.from({ length: 64 * 64 }, Math.random);
   }
   noise(x, y) {
     const g = this.grid,
       xi = Math.floor(x),
       yi = Math.floor(y),
-      s = (t) => t * t * (3 - 2 * t),
-      u = s(x - xi),
-      v = s(y - yi),
-      G = (a, b) => g[(b & 31) * 32 + (a & 31)],
-      l = (a, b, t) => a + (b - a) * t;
-    return l(l(G(xi, yi), G(xi + 1, yi), u), l(G(xi, yi + 1), G(xi + 1, yi + 1), u), v);
+      u = (x - xi) * (x - xi) * (3 - 2 * (x - xi)),
+      v = (y - yi) * (y - yi) * (3 - 2 * (y - yi)),
+      r = (yi & 63) * 64,
+      r2 = ((yi + 1) & 63) * 64,
+      a = xi & 63,
+      b = (xi + 1) & 63,
+      top = g[r + a] + (g[r + b] - g[r + a]) * u;
+    return top + (g[r2 + a] + (g[r2 + b] - g[r2 + a]) * u - top) * v;
   }
   frame(t) {
     this.power += (this.target - this.power) * 0.06;
     if (this.power < 0.015 && !this.target) {
       if (this.lit) {
-        this.x.clearRect(0, 0, this.W, this.H);
+        this.x.clearRect(0, 0, this.c.width, this.c.height);
         this.host.style.removeProperty('--heat');
         this.lit = false;
       }
       return;
     }
-    if (t - this.t < 48) return;
+    if (t - this.t < 33) return;
     this.t = t;
-    this.lit = true; // about 20 fps suits chunky pixels
-    const { W, H, im } = this,
-      d = im.data,
-      p = this.pal(this.power),
+    this.lit = true;
+    const W = Math.round(this.host.clientWidth / 2),
+      H = Math.round(this.host.clientHeight / 2);
+    if (!W || !H) return;
+    if (this.c.width !== W || this.c.height !== H || !this.im) {
+      this.c.width = W;
+      this.c.height = H;
+      this.im = this.x.createImageData(W, H);
+    }
+    const d = this.im.data,
       time = t / 1000,
-      tall = H * (0.35 + 0.75 * this.power);
+      base = H * (0.2 + 0.46 * this.power);
     this.host.style.setProperty('--heat', this.power.toFixed(2));
-    for (let x = 0; x < W; x++) {
-      const edge = Math.min(1, (x + 0.5) / 5, (W - x - 0.5) / 5);
+    for (let x = 0; x < W; x++)
       for (let y = 0; y < H; y++) {
-        // y = 0 is the root of the flame
-        const n = 0.65 * this.noise(x * 0.21, y * 0.16 - time * 3.1) + 0.35 * this.noise(x * 0.47 + 9, y * 0.33 - time * 5.3),
-          k = (1 - y / tall) * 0.95 * edge + (n - 0.5) * 1.15 - 0.02,
+        // y counts up from the bottom of the box
+        const sx = x + (this.noise(x * 0.09, y * 0.09 - time * 2.6) - 0.5) * 14 + Math.sin(y * 0.17 - time * 6) * 1.6;
+        const tongue = this.noise(sx * 0.13, time * 1.5),
+          lick = this.noise(sx * 0.2 + 11, y * 0.11 - time * 4.2);
+        const k = base * (0.35 + 1.15 * tongue) - y + (lick - 0.5) * base * 1.1,
           i = ((H - 1 - y) * W + x) * 4;
-        if (k <= 0.1) {
+        if (k <= 0) {
           d[i + 3] = 0;
           continue;
         }
-        const c = p[Math.min(p.length - 1, Math.floor(k * p.length * 0.95))];
+        const c = k > base * 0.68 ? this.inner : this.outer;
         d[i] = c[0];
         d[i + 1] = c[1];
         d[i + 2] = c[2];
         d[i + 3] = 255;
       }
-    }
-    this.x.putImageData(im, 0, 0);
+    this.x.putImageData(this.im, 0, 0);
   }
 }
-const FLAMES = {
-  red: [
-    [176, 26, 38],
-    [214, 44, 40],
-    [255, 98, 40],
-    [255, 160, 44],
-    [255, 214, 84],
-    [255, 246, 190],
-  ],
-  violet: [
-    [120, 20, 160],
-    [170, 40, 220],
-    [240, 76, 255],
-    [255, 140, 240],
-    [255, 200, 250],
-    [255, 245, 255],
-  ],
-  blue: [
-    [24, 70, 170],
-    [36, 110, 220],
-    [74, 168, 255],
-    [126, 232, 255],
-    [200, 246, 255],
-    [255, 255, 255],
-  ],
-};
 
 // ---------- drifting particles behind the enemy plate, one kind per modifier ----------
 const AURA = {
@@ -4223,8 +4231,8 @@ const JUICE = {
   flights: new Map(),
   hearts: [],
   init() {
-    this.mult = new Fire($('mult-box'), (p) => (p > 0.72 ? FLAMES.violet : FLAMES.red));
-    this.score = new Fire($('score-box'), () => FLAMES.blue);
+    this.mult = new Fire($('mult-box'), [232, 38, 62], [255, 124, 116]);
+    this.score = new Fire($('score-box'), [36, 112, 222], [126, 200, 255]);
     this.aura = $('enemy-fx').getContext('2d');
     this.parts = [];
     this.gfx = $('graph-fx');
@@ -4255,12 +4263,20 @@ const JUICE = {
     $('menu-fan').addEventListener('click', (e) => {
       const c = e.target.closest('.card');
       if (!c) return;
+      if (OTWT.on) {
+        if (c.querySelector('.face.otwt')) {
+          game.renderMenu();
+          AU.fx('slotOut');
+        }
+        return;
+      } // a click deals the menu again
       const v = rnd(10);
-      c.querySelector('.face').outerHTML = faceHTML(chance(0.12) ? { isJoker: true } : { value: v });
+      c.querySelector('.face').outerHTML = faceHTML(chance(0.18) ? { isJoker: true } : { value: v });
       c.classList.remove('flip');
       void c.offsetWidth;
       c.classList.add('flip');
       AU.fx('slotIn', v);
+      OTWT.check();
     });
   },
   sparks(el, n = 7) {
@@ -4395,7 +4411,7 @@ const JUICE = {
     this.score.target =
       this.on && play && g.roundPar > 0 && g.levelInRound > 0 && !g.infinity
         ? g.roundScore >= g.roundPar && g.roundScore > 0
-          ? 0.55
+          ? Math.min(1, 0.45 + (g.roundScore / g.roundPar - 1))
           : 0
         : this.on && play && g.infinity && g.streak >= 3
           ? Math.min(0.9, 0.2 + g.streak * 0.05)
@@ -4462,7 +4478,7 @@ const JUICE = {
     });
     x.globalAlpha = 1;
   },
-  // a spark that runs along the curve, and dust rising out of the area you are about to deal
+  // dust rising out of the area you are about to deal
   graphFrame(t, dt) {
     const V = game._gv,
       c = this.gfx,
@@ -4473,24 +4489,7 @@ const JUICE = {
       c.height = V.h;
     }
     x.clearRect(0, 0, V.w, V.h);
-    const f = game.fn,
-      d0 = f.dom[0],
-      d1 = f.dom[f.dom.length - 1],
-      run = (t / 2600) % 1.25,
-      at = (u) => {
-        const X = d0 + (d1 - d0) * u;
-        return [V.ox + X * V.sx, V.oy - f.evaluate(X) * V.sy];
-      };
-    for (let i = 0; i < 16; i++) {
-      const u = run - i * 0.009;
-      if (u < 0 || u > 1) continue;
-      const [px, py] = at(u);
-      if (!isFinite(py) || py < -20 || py > V.h + 20) continue;
-      x.globalAlpha = (1 - i / 16) * 0.9;
-      x.fillStyle = i ? V.col : '#fff';
-      const s = i ? 7 - i * 0.35 : 9;
-      x.fillRect(Math.round(px - s / 2), Math.round(py - s / 2), s, s);
-    }
+    const f = game.fn;
     if (game.slotA && game.slotB && +game.slotA.value < +game.slotB.value) {
       if (this.dust.length < 26 && Math.random() < 0.5) {
         const X = +game.slotA.value + Math.random() * (game.slotB.value - game.slotA.value),
@@ -4550,6 +4549,7 @@ function loadSettings() {
     glow: true,
     motion: !calm,
     juice: !calm,
+    cursor: true,
     amb: true,
     music: 60,
     sfx: 80,
@@ -5272,22 +5272,6 @@ class Game {
     $('btn-integrate').addEventListener('click', () => this.performIntegration());
     ['a', 'b'].forEach((k) => {
       const slot = $('slot-' + k);
-      slot.addEventListener('dragover', (e) => {
-        e.preventDefault();
-        slot.classList.add('drag-over');
-      });
-      slot.addEventListener('dragleave', () => slot.classList.remove('drag-over'));
-      slot.addEventListener('dragenter', () => AU.fx('hover'));
-      slot.addEventListener('drop', (e) => {
-        e.preventDefault();
-        slot.classList.remove('drag-over');
-        const card = this.cardById(e.dataTransfer.getData('text/plain'));
-        if (!card || this.state === 'over' || this.scene !== 'game') return;
-        this.selectedId = null;
-        ['a', 'b'].forEach((s) => $('slot-' + s).classList.remove('armed'));
-        if (card.isJoker) this.askJoker(k, card);
-        else this.fillSlot(k, card);
-      });
       slot.addEventListener('click', () => this.clickSlot(k));
     });
     this.bindYScale();
@@ -5312,6 +5296,7 @@ class Game {
     });
     window.addEventListener('mouseup', () => (this.isDraggingGraph = false));
     // hand: tilt toward cursor, click to select, drag to place
+    this.bindDrag();
     const hc = $('hand-container');
     hc.addEventListener('mousemove', (e) => {
       const card = e.target.closest('.card');
@@ -5343,7 +5328,7 @@ class Game {
       if (el.dataset.rj) {
         const id = el.dataset.rj,
           r = RJ[id];
-        tip.innerHTML = `${rarityTag(id)}<b>${r.name.toUpperCase()}</b>${rjDesc(id)}<i>${this.infinity ? `Costs ${RARITY[r.rarity].inf} coins per use` : 'Once per round'} · ${this.owned().includes(id) ? 'You own this' : r.cost + ' coins'}</i>`;
+        tip.innerHTML = `${rarityTag(id)}<b>${r.name.toUpperCase()}</b>${rjDesc(id)}<i>${this.infinity ? `Costs ${RARITY[r.rarity].inf} coins per use` : rjLimit(id)} · ${this.owned().includes(id) ? 'You own this' : r.cost + ' coins'}</i>`;
       } else {
         const [t, d] = el.dataset.tip.split('|');
         tip.innerHTML = `<b>${t}</b>${d}`;
@@ -5950,7 +5935,7 @@ Object.assign(Game.prototype, {
   },
   rescues(n) {
     if (this.mode === 'tutorial' || this.mod('sealed')) return [];
-    const can = (id) => (this.infinity ? this.canUseInf(id) : !this.rjUsed[id] || this.dev),
+    const can = (id) => (this.infinity ? this.canUseInf(id) : this.rjLeft(id) > 0 && this.gems >= this.rjGems(id)),
       have = this.infinity ? this.owned() : this.equipped;
     return ['hypothesis', 'cantor', 'trojan', 'rewind', 'taylor', 'lhopital'].filter(
       (id) =>
@@ -6801,8 +6786,11 @@ Object.assign(Game.prototype, {
       yes = (m, c) => [true, m, c];
     switch (id) {
       case 'trash': {
-        const sol = this.findPerfect();
-        let victim = null;
+        const sol = this.findPerfect(),
+          inBounds = [this.slotA, this.slotB].filter((c) => c && !c.isPhantom);
+        // a card sitting in a bound goes first: that is the one the player is looking at
+        const order = [...inBounds, ...[...this.hand].sort((x, y) => y.isJunk - x.isJunk)].filter((c) => !c.isJoker);
+        let victim;
         if (sol) {
           const need = {};
           sol.forEach((p) => {
@@ -6813,12 +6801,21 @@ Object.assign(Game.prototype, {
           this.allCards().forEach((c) => {
             if (!c.isJoker) have[c.value] = (have[c.value] || 0) + 1;
           });
-          victim = [...this.hand].sort((x, y) => y.isJunk - x.isJunk).find((c) => !c.isJoker && (have[c.value] || 0) > (need[c.value] || 0));
-        } else victim = this.hand.find((c) => c.isJunk);
+          victim = order.find((c) => (have[c.value] || 0) > (need[c.value] || 0));
+        } else victim = order.find((c) => c.isJunk);
         if (!victim || this.allCards().length <= 2) return no('NO JUNK CARDS!');
         this.hand = this.hand.filter((c) => c !== victim);
         this.hintIds = this.hintIds.filter((x) => x !== victim.id);
         if (this.selectedId === victim.id) this.selectedId = null;
+        const slot = victim === this.slotA ? 'a' : victim === this.slotB ? 'b' : null;
+        if (slot) {
+          const [x, y] = centerOf('slot-' + slot);
+          if (slot === 'a') this.slotA = null;
+          else this.slotB = null;
+          JUICE.ring(x, y, '#ff4c5b', 0.8);
+          confetti(x, y, ['#fff4d6', '#ff4c5b'], 14);
+          this.updateSlotUI();
+        }
         this.renderHand();
         return yes('TRASHED!');
       }
@@ -6928,15 +6925,23 @@ Object.assign(Game.prototype, {
   },
 
   // ------------------------------------------------------------ Riemann's Jokers
+  // plays left this round, and whether the gem price of a legendary can be paid
+  rjLeft(id) {
+    return this.dev ? Infinity : rjUses(id) - (this.rjUsed[id] || 0);
+  },
+  rjGems(id) {
+    return this.infinity || this.dev ? 0 : RJ[id].gems || 0;
+  },
   openRJ(id) {
-    if (this.scene !== 'game' || this.state !== 'play' || (!this.infinity && this.rjUsed[id] && !this.dev)) return;
+    if (this.scene !== 'game' || this.state !== 'play' || (!this.infinity && this.rjLeft(id) <= 0)) return;
+    if (this.gems < this.rjGems(id)) return (AU.fx('deny'), this.itemMsg(`NEEDS ${this.rjGems(id)} GEMS`, 'text-rose-400'));
     if (this.infinity && !this.canUseInf(id))
       return (AU.fx('deny'), this.itemMsg(this.rjLevelUsed ? 'ONCE PER LEVEL!' : 'NOT ENOUGH COINS', 'text-slate-400'));
     if (this.mod('sealed')) return (AU.fx('deny'), this.itemMsg('CARDS ARE SEALED!', 'text-slate-400'));
     $('rj-zoom-card').innerHTML = rjCardHTML(
       id,
       'rjbig',
-      `<div class="ds"${rjDesc(id).length > 150 ? ' style="font-size:17px;top:58%"' : ''}>${rjDesc(id)}</div><div class="play">${this.infinity ? `PAY ${this.infCost(id)} COINS AND PLAY` : 'CLICK TO PLAY'}</div>`,
+      `<div class="ds"${rjDesc(id).length > 150 ? ' style="font-size:17px;top:58%"' : ''}>${rjDesc(id)}</div><div class="play">${this.infinity ? `PAY ${this.infCost(id)} COINS AND PLAY` : this.rjGems(id) ? `PAY ${this.rjGems(id)} GEMS AND PLAY` : rjUses(id) > 1 && !this.dev ? `CLICK TO PLAY · ${this.rjLeft(id)} LEFT` : 'CLICK TO PLAY'}</div>`,
     );
     $('rj-zoom-card').firstChild.onclick = () => this.playRJ(id);
     $('rj-zoom').classList.remove('hidden', 'closing');
@@ -6974,7 +6979,13 @@ Object.assign(Game.prototype, {
         this.updateGlobalUI();
       }
     }
-    this.rjUsed[id] = true;
+    const g = this.rjGems(id);
+    if (g) {
+      this.gems -= g;
+      spawnFloatingText(`-${g} GEMS`, ...centerOf('status-win'), 'text-cyan-400');
+      this.updateGlobalUI();
+    }
+    this.rjUsed[id] = (this.rjUsed[id] || 0) + 1;
     this._stuck = null;
     this.closeRJ();
     AU.fx(id === 'domain' ? 'domain' : RJ[id].rarity === 'legendary' ? 'legendary' : 'rjPlay', RJ[id].rarity);
@@ -7380,13 +7391,6 @@ Object.assign(Game.prototype, {
         el = document.createElement('div');
         el.className = 'card';
         el.dataset.id = card.id;
-        el.draggable = true;
-        el.addEventListener('dragstart', (e) => {
-          e.dataTransfer.setData('text/plain', el.dataset.id);
-          el.classList.add('dragging');
-          this.hideTip();
-        });
-        el.addEventListener('dragend', () => el.classList.remove('dragging'));
         c.appendChild(el);
         if (deal) {
           el.classList.add('dealing');
@@ -7450,7 +7454,7 @@ Object.assign(Game.prototype, {
       c.appendChild(b);
     });
     if (!have.length) c.innerHTML = '<div class="empty">No items yet.<br>Buy some in the shop!</div>';
-    const used = (id) => this.rjUsed[id] && !this.dev && play,
+    const used = (id) => play && this.rjLeft(id) <= 0,
       box = $('rj-slots');
     if (this.infinity) {
       const n = this.owned().length,
@@ -7463,26 +7467,38 @@ Object.assign(Game.prototype, {
       });
       return;
     }
-    // more slots squeeze together like a hand of cards; hovering brings one to the front
-    const n = this.rjSlots,
-      w = n > 2 ? 60 : 76,
-      step = n > 2 ? Math.min(w + 4, (188 - w) / (n - 1)) : 86;
-    $('rj-eq-count').innerText = `${this.equipped.length}/${n}`;
-    box.className = n > 2 ? 'many' : '';
+    // In a round only the cards you brought are shown: empty slots belong to the hub, where the loadout can change.
+    // Three or more squeeze together like a hand of cards; hovering brings one to the front.
+    const n = play ? this.equipped.length : this.rjSlots,
+      many = n > 2,
+      w = many ? 60 : 76,
+      step = many ? Math.min(w + 4, (188 - w) / (n - 1)) : 86;
+    $('rj-eq-count').innerText = `${this.equipped.length}/${this.rjSlots}`;
+    box.className = many ? 'many' : '';
     box.style.setProperty('--step', step + 'px');
-    box.innerHTML = Array.from({ length: n }, (_, i) => {
-      const id = this.equipped[i];
-      return id
-        ? `<div class="rjslot full" style="--i:${i}">${rjCardHTML(id, used(id) || (play && this.mod('sealed')) ? 'used' : '')}</div>`
-        : `<div class="rjslot" style="--i:${i}">${n > 2 ? '' : 'empty<br>slot'}</div>`;
-    }).join('');
+    box.style.setProperty('--w', many ? (n - 1) * step + w + 'px' : 'auto');
+    const badge = (id) =>
+      !play
+        ? ''
+        : this.rjGems(id)
+          ? `<span class="rjn gem"><img src="${SPR.gem}">${this.rjGems(id)}</span>`
+          : rjUses(id) > 1 && !this.dev
+            ? `<span class="rjn">×${Math.max(0, this.rjLeft(id))}</span>`
+            : '';
+    box.innerHTML =
+      Array.from({ length: n }, (_, i) => {
+        const id = this.equipped[i];
+        return id
+          ? `<div class="rjslot full" style="--i:${i}">${rjCardHTML(id, used(id) || (play && this.mod('sealed')) ? 'used' : '')}${badge(id)}</div>`
+          : `<div class="rjslot" style="--i:${i}">${many ? '' : 'empty<br>slot'}</div>`;
+      }).join('') || '<div class="rjnone">None equipped</div>';
     box.querySelectorAll('.rjcard').forEach(
       (el) =>
         (el.onclick = () => {
           if (!play) return;
           if (used(el.dataset.rj)) {
             AU.fx('deny');
-            return this.itemMsg('USED THIS ROUND', 'text-slate-400');
+            return this.itemMsg('NO USES LEFT', 'text-slate-400');
           }
           this.openRJ(el.dataset.rj);
         }),
@@ -7713,7 +7729,7 @@ Object.assign(Game.prototype, {
     this.opts.forEach((o, i) => {
       const typeName = { classic: 'CLASSIC TRIAL', mental: 'MENTAL TRIAL', boss: 'OPTIONAL BOSS' }[o.type],
         tech = o.data ? [...new Set(o.data.map((l) => l.fn.tech))].join(', ') : '';
-      html += `<div class="blind opt ${o.status ? 'dim' : ''}"><div class="chip ${o.status ? '' : 'spin'}" style="background:${o.type === 'boss' ? '#b81c2c' : '#1fc7a6'}">${o.type === 'boss' ? '☠' : '★'}</div><h4>${o.name.toUpperCase()}</h4><div class="tag">${typeName}</div>
+      html += `<div class="blind opt ${o.status ? 'dim' : ''}"><div class="chip ${o.status ? '' : 'spin'}" style="background:${o.type === 'boss' ? '#b81c2c' : '#1fc7a6'}"><img src="${SPR[o.type === 'boss' ? 'skull' : 'star']}"></div><h4>${o.name.toUpperCase()}</h4><div class="tag">${typeName}</div>
         <div class="det"><b>LEVELS</b>${o.levels} hard level${o.levels > 1 ? 's' : ''}${tech ? '<b>INTEGRALS</b>' + tech : ''}${o.type === 'boss' ? '<b>BOSS</b>' + o.bossTypes.map((m) => `<span class="bn">${modBadge(m)}</span>`).join('') : ''}
           <b>WIN CONDITION${o.wins.length > 1 ? 'S' : ''}</b>${o.wins.map((w) => `<span class="wc">◆ ${WINCONS[w].text(o)}</span>`).join('<br>')}
           <b>GAME MODIFIERS</b>${o.mods.length ? o.mods.map((m) => `<span class="gm">✦ ${GAME_MODS[m].name}:</span> ${GAME_MODS[m].desc}`).join('<br>') : 'None'}
@@ -7753,7 +7769,7 @@ Object.assign(Game.prototype, {
             .map(
               (
                 id,
-              ) => `<div class="rjoffer ${RJ[id].rarity === 'legendary' ? 'leg' : ''}">${rjCardHTML(id)}<div class="meta">${rarityTag(id)}<b>${RJ[id].name.toUpperCase()}</b>${RJ[id].rarity === 'legendary' ? 'Stays here until you can afford it.' : 'Hover for details.'}<br>
+              ) => `<div class="rjoffer ${RJ[id].rarity === 'legendary' ? 'leg' : ''}">${rjCardHTML(id)}<div class="meta">${rarityTag(id)}<b>${RJ[id].name.toUpperCase()}</b>${RJ[id].rarity === 'legendary' ? 'Stays here until you can afford it.' : 'Hover for details.'}<br><span class="rjl">${rjLimit(id)}</span><br>
       <button class="pbtn gold sm" style="margin-top:6px" ${dis(RJ[id].cost)} data-quiet onclick="game.buyRJ('${id}')">${price(RJ[id].cost)}</button></div></div>`,
             )
             .join('')
@@ -7773,7 +7789,7 @@ Object.assign(Game.prototype, {
       st2 = sm ? sm.scrollTop : 0;
     $('hub-shop').innerHTML = `<div class="shopgrid"><div class="shopmain">
         <div class="h2">SUPPLY SHOP<small>Items are always in stock.</small></div><div id="shop-items">${items}</div>
-        <div class="packs" id="shop-packs"><div class="h2" style="font-size:11px">BOOSTER PACKS<small>${this.dev ? 'dev mode: every pack, always' : this.infinity ? `restocked every ${INF_RESTOCK} levels` : 'new ones after every main round'}</small></div><div class="packgrid three">${packs}</div></div>
+        <div class="packs" id="shop-packs"><div class="h2" style="font-size:11px">BOOSTER PACKS<small>${this.dev ? 'dev mode: every pack, always' : this.infinity ? `restocked every ${INF_RESTOCK} levels` : 'new ones after every main round'}</small></div><div class="packgrid packs2">${packs}</div></div>
         ${this.infinity ? '' : `<div class="packs gemshop" id="shop-gems"><div class="h2" style="font-size:11px;color:var(--teal)"><img src="${SPR.gem}">GEM COUNTER<small>paid in gems, always in stock</small></div><div class="packgrid">${skip}${slot}</div></div>`}</div>
       <div class="shoprj"><div class="h2" style="font-size:10px;color:#e7c8ff">RIEMANN'S JOKERS</div>${offers}
         <div class="h2" style="font-size:8px;color:#e7c8ff;margin-top:16px">YOUR JOKERS ${this.infinity ? '' : `(${this.equipped.length}/${this.rjSlots} EQUIPPED)`}</div>${owned}</div></div>`;
@@ -7796,6 +7812,7 @@ Object.assign(Game.prototype, {
 
   // ---------- menu & collection ----------
   renderMenu() {
+    OTWT.reset();
     $('logo').innerHTML = [...'INTEGREAT!'].map((c, i) => `<span style="--i:${i}">${c}</span>`).join('');
     $('menu-fan').innerHTML = [3, 1, 4, 1, 5]
       .map((v, i) => {
@@ -7855,7 +7872,7 @@ Object.assign(Game.prototype, {
     $('coll-grid').innerHTML = RJ_IDS.slice(p * COLL_PER_PAGE, (p + 1) * COLL_PER_PAGE)
       .map((id) =>
         found(id)
-          ? `<div class="cg">${rjCardHTML(id)}<div class="meta"><b>${RJ[id].name.toUpperCase()}</b>${rarityTag(id)}<br>${RJ[id].desc}</div></div>`
+          ? `<div class="cg">${rjCardHTML(id)}<div class="meta"><b>${RJ[id].name.toUpperCase()}</b>${rarityTag(id)}<br>${RJ[id].desc} <span class="rjl">${(RJ[id].uses || 1) > 1 ? `${RJ[id].uses} uses per round.` : RJ[id].gems ? `${RJ[id].gems} gems per use.` : ''}</span></div></div>`
           : `<div class="cg">${darkCardHTML()}<div class="meta"><b>???</b>${rarityTag(id)}<br>Get this Riemann's Joker in a run to discover it.</div></div>`,
       )
       .join('');
@@ -7919,7 +7936,7 @@ Object.assign(Game.prototype, {
       }).join('')}</div>
         <small>${D ? D.desc : 'Custom: hints on, method labels off.'}${this.inRun() && this.mode !== 'tutorial' ? (lock ? ' Finish or abort the run to change it.' : ' Master and Insane can only be chosen from the main menu.') : ''}</small></div>
       <div class="set-cols"><div>${row(['hints', 'Enable hints', 'Show F(x) and the evaluation preview.'], lock)}${row(['method', 'Method label', 'Name the integration method.'], lock)}
-        ${slide('music', 'Music volume')}${slide('sfx', 'Sound volume')}${row(['amb', 'Paint ambience', 'The swirling background makes a soft wash.'])}
+        ${slide('music', 'Music volume')}${slide('sfx', 'Sound volume')}${row(['amb', 'Paint ambience', 'The swirling background makes a soft wash.'])}${row(['cursor', 'Pixel cursor', 'Off uses your system cursor.'])}
         <div class="set-row"><div><b>FULLSCREEN</b><small>${canFull ? 'Fill the whole display.' : 'Your browser does not allow it here.'}</small></div><button class="pbtn sm ${full ? 'red' : 'teal'}" id="fs-btn" ${canFull ? '' : 'disabled'} onclick="game.toggleFullscreen()">${full ? 'EXIT' : 'ENTER'}</button></div></div>
       <div>${[
         ['juice', 'Extra juice', 'Fire, embers, sparks and idle movement.'],
@@ -7986,6 +8003,7 @@ Object.assign(Game.prototype, {
     b.toggle('no-method', !s.method && this.mode !== 'tutorial');
     LENS.set(s.curve);
     JUICE.on = s.juice;
+    CURSOR.set(s.cursor !== false);
     this.applyVolume();
     this.hintsEnabled = s.hints;
     this.updatePreview();
@@ -8151,6 +8169,627 @@ Object.assign(Game.prototype, {
       });
   },
 });
+
+/* =====================================================================
+   CARD DRAGGING
+   Done with pointer events on purpose. The browser's built-in drag and drop hands control to the operating
+   system until the drag ends; removing the dragged card from the page on drop could leave that session open,
+   which froze all dragging (and shortcuts like Ctrl+C) in the whole browser. This never starts one.
+   ===================================================================== */
+// where the pointer is on the game picture, allowing for window size and the convex screen
+const pointerApp = (cx, cy) => {
+  const a = $('app-scaler').getBoundingClientRect(),
+    s = a.width / 1280 || 1,
+    p = [(cx - a.left) / s, (cy - a.top) / s];
+  return LENS.on ? LENS.source(p[0], p[1]) : p;
+};
+// the element the player actually sees under the pointer
+const underPointer = (cx, cy) => {
+  const a = $('app-scaler').getBoundingClientRect(),
+    s = a.width / 1280 || 1,
+    [x, y] = pointerApp(cx, cy);
+  return document.elementFromPoint(a.left + x * s, a.top + y * s);
+};
+
+Object.assign(Game.prototype, {
+  bindDrag() {
+    this.drag = null;
+    document.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 || !e.isPrimary) return;
+      this.dragCancel(); // a release we never heard about
+      const el = underPointer(e.clientX, e.clientY),
+        card = el && el.closest('#hand-container .card');
+      if (!card || card.classList.contains('discard') || card.classList.contains('flying') || this.scene !== 'game' || this.state === 'over') return;
+      this.drag = { id: card.dataset.id, el: card, pid: e.pointerId, x0: e.clientX, y0: e.clientY, on: false, tilt: 0 };
+    });
+    window.addEventListener('pointermove', (e) => this.dragMove(e));
+    window.addEventListener('pointerup', (e) => this.dragEnd(e));
+    ['pointercancel', 'blur', 'contextmenu'].forEach((t) => window.addEventListener(t, () => this.dragCancel()));
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') this.dragCancel();
+    });
+    document.addEventListener('dragstart', (e) => e.preventDefault()); // nothing in the game may start a native drag, images included
+    // the click that the browser sends after a drag must not also select or press something
+    window.addEventListener(
+      'click',
+      (e) => {
+        if (this._dragClick && e.isTrusted) {
+          this._dragClick = false;
+          e.stopImmediatePropagation();
+          e.preventDefault();
+        }
+      },
+      true,
+    );
+  },
+  dragMove(e) {
+    const d = this.drag;
+    if (!d || e.pointerId !== d.pid) return;
+    if (!(e.buttons & 1)) return this.dragCancel();
+    const card = this.cardById(d.id);
+    if (!card || this.scene !== 'game') return this.dragCancel();
+    const [x, y] = pointerApp(e.clientX, e.clientY);
+    if (!d.on) {
+      if (Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < 7) return;
+      d.on = true;
+      d.x = x;
+      d.y = y;
+      d.ghost = document.createElement('div');
+      d.ghost.className = 'flyer dragged';
+      d.ghost.innerHTML = faceHTML(card);
+      $('vfx').appendChild(d.ghost);
+      d.el.classList.add('dragging');
+      this.hideTip();
+      AU.fx('cardHover');
+    }
+    d.tilt = Math.max(-18, Math.min(18, d.tilt * 0.7 + (x - d.x) * 0.9));
+    d.x = x;
+    d.y = y;
+    d.ghost.style.transform = `translate(${x - 46}px,${y - 64}px) rotate(${d.tilt.toFixed(1)}deg) scale(1.12)`;
+    this.dragOver(this.slotAt(x, y));
+  },
+  slotAt(x, y) {
+    return (
+      ['a', 'b'].find((k) => {
+        const r = appRect($('slot-' + k)),
+          m = 6;
+        return x >= r.left - m && x <= r.left + r.width + m && y >= r.top - m && y <= r.top + r.height + m;
+      }) || null
+    );
+  },
+  dragOver(k) {
+    const d = this.drag;
+    if (!d || d.over === k) return;
+    d.over = k;
+    if (k) AU.fx('hover');
+    ['a', 'b'].forEach((s) => $('slot-' + s).classList.toggle('drag-over', s === k));
+  },
+  // clears every trace of the drag and returns what it was
+  dragClear() {
+    const d = this.drag;
+    if (!d) return null;
+    this.dragOver(null);
+    this.drag = null;
+    if (d.ghost) d.ghost.remove();
+    d.el.classList.remove('dragging');
+    return d;
+  },
+  dragCancel() {
+    const d = this.drag;
+    if (!d) return;
+    this.dragClear();
+    if (d.on) this.dragHome(d);
+  },
+  dragHome(d) {
+    const card = this.cardById(d.id);
+    if (!card || this.scene !== 'game') return;
+    const tok = this.token;
+    this.inAir.add(card.id);
+    this.renderHand();
+    JUICE.fly(card, { x: d.x, y: d.y, s: 1.12, r: d.tilt }, () => JUICE.handPose(this.cardEl(card.id))).then(() => {
+      this.inAir.delete(card.id);
+      if (tok === this.token) {
+        const el = this.cardEl(card.id);
+        if (el) el.classList.remove('flying');
+      }
+    });
+  },
+  dragEnd(e) {
+    const d = this.drag;
+    if (!d || e.pointerId !== d.pid) return;
+    if (!d.on) {
+      this.drag = null;
+      return;
+    } // a plain click: the click handler selects the card
+    this._dragClick = true;
+    setTimeout(() => {
+      this._dragClick = false;
+    }, 0);
+    const k = this.slotAt(...pointerApp(e.clientX, e.clientY)),
+      card = this.cardById(d.id);
+    this.dragClear();
+    if (!k || !card || this.state === 'over' || this.scene !== 'game') return this.dragHome(d);
+    this.selectedId = null;
+    ['a', 'b'].forEach((s) => $('slot-' + s).classList.remove('armed'));
+    if (card.isJoker) this.askJoker(k, card);
+    else this.fillSlot(k, card);
+  },
+});
+
+/* =====================================================================
+   PIXEL CURSORS  ·  16 x 16 art drawn at 32 x 32
+   Drawn as an element rather than a CSS cursor image, so it can glow, squash and rattle.
+   It sits outside the game picture: the convex screen never bends it, and the hotspot stays exact.
+   ===================================================================== */
+const CUR_PAL = { k: '#120d1e', w: '#fff4d6', s: '#cdbf95', y: '#ffd23f', o: '#f0a91c', r: '#ff4c5b', t: '#2ee6c0', g: '#3ddc84', b: '#4aa8ff' };
+const HAND_OPEN = [
+  '................',
+  '.......kk.......',
+  '....kk.kwk.kk...',
+  '...kwwkkwkkwwk..',
+  '...kwwkkwkkwwkk.',
+  '....kwkkwkkwkkwk',
+  '....kwwwwwwwwkwk',
+  '.kk.kwwwwwwwwwwk',
+  'kwwkkwwwwwwwwwwk',
+  'kwwwkwwwwwwwwwk.',
+  '.kwwwwwwwwwwwwk.',
+  '..kwwwwwwwwwwk..',
+  '...kwwwwwwwwwk..',
+  '....kwwwwwwwk...',
+  '....ksssssssk...',
+  '....kkkkkkkkk...',
+];
+const CURSORS = {
+  arrow: {
+    hot: [1, 1],
+    glow: '',
+    art: [
+      'kk..............',
+      'kyk.............',
+      'kwyk............',
+      'kwwyk...........',
+      'kwwwyk..........',
+      'kwwwwyk.........',
+      'kwwwwwyk........',
+      'kwwwwwwyk.......',
+      'kwwwwwwwyk......',
+      'kwwwwwsssok.....',
+      'kwwswwokkkk.....',
+      'kwskkwsok.......',
+      'ksk..kwsk.......',
+      'kk...kwsok......',
+      '......kssk......',
+      '.......kk.......',
+    ],
+  },
+  hand: {
+    hot: [6, 1],
+    glow: '#ffd23f',
+    art: [
+      '.....kk.........',
+      '....kwwk........',
+      '....kwwk........',
+      '....kwwk........',
+      '....kwwkkk......',
+      '....kwwkwwkkk...',
+      '....kwwkwwkwwkk.',
+      'kkk.kwwkwwkwwkwk',
+      'kwwkkwwwwwwwwkwk',
+      'kwwwkwwwwwwwwwwk',
+      '.kwwwwwwwwwwwwwk',
+      '..kwwwwwwwwwwwk.',
+      '..kwwwwwwwwwwwk.',
+      '...kwwwwwwwwwk..',
+      '....kyyyyyyyk...',
+      '....kkkkkkkkk...',
+    ],
+  },
+  grab: { hot: [8, 7], glow: '#2ee6c0', art: HAND_OPEN },
+  grabbing: {
+    hot: [8, 7],
+    glow: '#2ee6c0',
+    art: [
+      '................',
+      '................',
+      '................',
+      '................',
+      '....kk.kk.kk....',
+      '...kwwkwwkwwkk..',
+      '...kwwwwwwwwkwk.',
+      '..kkwwwwwwwwwwk.',
+      '.kwwkwwwwwwwwwk.',
+      '.kwwwwwwwwwwwwk.',
+      '..kwwwwwwwwwwk..',
+      '...kwwwwwwwwwk..',
+      '....kwwwwwwwk...',
+      '....kwwwwwwwk...',
+      '....ktttttttk...',
+      '....kkkkkkkkk...',
+    ],
+  },
+  drop: {
+    hot: [8, 8],
+    glow: '#3ddc84',
+    art: [
+      '......kkkk......',
+      '......kggk......',
+      '......kggk......',
+      '...kkkkggkkkk...',
+      '...kggggggggk...',
+      '...kkggggggkk...',
+      'kkkk.kggggk.kkkk',
+      'kwwk..kggk..kwwk',
+      'kwk....kk....kwk',
+      'kk............kk',
+      '................',
+      '................',
+      'kk............kk',
+      'kwk..........kwk',
+      'kwwk........kwwk',
+      'kkkk........kkkk',
+    ],
+  },
+  target: {
+    hot: [8, 8],
+    glow: '#ffd23f',
+    art: [
+      '.......kk.......',
+      '......kyyk......',
+      '......kyyk......',
+      '....kkkyykkk....',
+      '...kyyk..kyyk...',
+      '...kyk....kyk...',
+      '.kkkk......kkkk.',
+      'kyyy........yyyk',
+      'kyyy........yyyk',
+      '.kkkk......kkkk.',
+      '...kyk....kyk...',
+      '...kyyk..kyyk...',
+      '....kkkyykkk....',
+      '......kyyk......',
+      '......kyyk......',
+      '.......kk.......',
+    ],
+  },
+  move: {
+    hot: [8, 8],
+    glow: '#4aa8ff',
+    art: [
+      '.......kk.......',
+      '......kwwk......',
+      '.....kwwwwk.....',
+      '....kkkwwkkk....',
+      '....k.kwwk.k....',
+      '..kk..kwwk..kk..',
+      '.kwkkkkwwkkkkwk.',
+      'kwwwwwwwwwwwwwwk',
+      'kwwwwwwwwwwwwwwk',
+      '.kwkkkkwwkkkkwk.',
+      '..kk..kwwk..kk..',
+      '....k.kwwk.k....',
+      '....kkkwwkkk....',
+      '.....kwwwwk.....',
+      '......kwwk......',
+      '.......kk.......',
+    ],
+  },
+  updown: {
+    hot: [8, 8],
+    glow: '#ffd23f',
+    art: [
+      '.......kk.......',
+      '......kyyk......',
+      '.....kyyyyk.....',
+      '....kyyyyyyk....',
+      '...kyyyyyyyyk...',
+      '...kkkkyykkkk...',
+      '......kyyk......',
+      '......kyyk......',
+      '......kyyk......',
+      '......kyyk......',
+      '...kkkkyykkkk...',
+      '...kyyyyyyyyk...',
+      '....kyyyyyyk....',
+      '.....kyyyyk.....',
+      '......kyyk......',
+      '.......kk.......',
+    ],
+  },
+  leftright: {
+    hot: [8, 8],
+    glow: '#ffd23f',
+    art: [
+      '................',
+      '................',
+      '................',
+      '....kk....kk....',
+      '...kyk....kyk...',
+      '..kyyk....kyyk..',
+      '.kyyykkkkkkyyyk.',
+      'kyyyyyyyyyyyyyyk',
+      'kyyyyyyyyyyyyyyk',
+      '.kyyykkkkkkyyyk.',
+      '..kyyk....kyyk..',
+      '...kyk....kyk...',
+      '....kk....kk....',
+      '................',
+      '................',
+      '................',
+    ],
+  },
+  no: {
+    hot: [8, 8],
+    glow: '#ff4c5b',
+    art: [
+      '.....kkkkkk.....',
+      '...kkrrrrrrkk...',
+      '..krrrrrrrrrrk..',
+      '.krrrkkkkkkrrrk.',
+      '.krrk......krrrk',
+      'krrk......krrrrk',
+      'krrk.....krrrkrk',
+      'krrk....krrrkkrk',
+      'krrk...krrrk.krk',
+      'krrk..krrrk..krk',
+      'krrrkkrrrk...krk',
+      '.krrrrrrk...krrk',
+      '.krrrrkkkkkkrrk.',
+      '..krrrrrrrrrrk..',
+      '...kkrrrrrrkk...',
+      '.....kkkkkk.....',
+    ],
+  },
+  help: {
+    hot: [1, 1],
+    glow: '#4aa8ff',
+    art: [
+      'kk..............',
+      'kbk.............',
+      'kwbk............',
+      'kwwbk...........',
+      'kwwwbk..........',
+      'kwwwwbk..kkkk...',
+      'kwwwwwbkkbbbbk..',
+      'kwwwkkkkbkkkbbk.',
+      'kwwkbk..kk..kbk.',
+      'kwk.kwk....kbbk.',
+      'kk..kkk...kbbk..',
+      '.........kbbk...',
+      '.........kkkk...',
+      '.........kbbk...',
+      '.........kkkk...',
+      '................',
+    ],
+  },
+  wait: {
+    hot: [8, 8],
+    glow: '#ffd23f',
+    art: [
+      '..kkkkkkkkkkkk..',
+      '..koooooooooook.',
+      '..kkkkkkkkkkkk..',
+      '...kwwwwwwwwk...',
+      '...kwyyyyyywk...',
+      '....kwyyyywk....',
+      '.....kwyywk.....',
+      '......kyyk......',
+      '......kyyk......',
+      '.....kwyywk.....',
+      '....kwwyywwk....',
+      '...kwwyyyywwk...',
+      '...kwyyyyyywk...',
+      '..kkkkkkkkkkkk..',
+      '..koooooooooook.',
+      '..kkkkkkkkkkkk..',
+    ],
+  },
+};
+
+const CURSOR = {
+  on: false,
+  x: 0,
+  y: 0,
+  seen: false,
+  state: '',
+  flash: 0,
+  rattle: 0,
+  t: 0,
+  init() {
+    Object.values(CURSORS).forEach((c) => {
+      const cv = document.createElement('canvas');
+      cv.width = cv.height = 16;
+      const g = cv.getContext('2d');
+      c.art.forEach((row, y) =>
+        [...row].slice(0, 16).forEach((ch, x) => {
+          if (CUR_PAL[ch]) {
+            g.fillStyle = CUR_PAL[ch];
+            g.fillRect(x, y, 1, 1);
+          }
+        }),
+      );
+      c.url = cv.toDataURL();
+    });
+    const el = (this.el = document.createElement('div'));
+    el.id = 'cursor';
+    el.className = 'hidden';
+    el.setAttribute('aria-hidden', 'true');
+    el.innerHTML = '<img alt="">';
+    document.body.appendChild(el);
+    this.img = el.firstChild;
+    const move = (e) => {
+      if (e.pointerType === 'touch') {
+        this.seen = false;
+        return this.show();
+      }
+      this.x = e.clientX;
+      this.y = e.clientY;
+      this.seen = true;
+      this.show();
+      this.refresh();
+      this.place();
+    };
+    window.addEventListener('pointermove', move, true);
+    window.addEventListener(
+      'pointerdown',
+      (e) => {
+        move(e);
+        el.classList.add('press');
+        this.refresh();
+      },
+      true,
+    );
+    ['pointerup', 'pointercancel', 'blur'].forEach((t) =>
+      window.addEventListener(
+        t,
+        () => {
+          el.classList.remove('press');
+          this.refresh();
+        },
+        true,
+      ),
+    );
+    document.documentElement.addEventListener('mouseleave', () => {
+      this.seen = false;
+      this.show();
+    });
+    // the cursor flashes along with what the game is saying
+    const tone = {
+        deny: '#ff4c5b',
+        overkill: '#ff4c5b',
+        fail: '#ff4c5b',
+        block: '#22d3ee',
+        perfect: '#3ddc84',
+        hit: '#ffffff',
+        buy: '#ffd23f',
+        equip: '#2ee6c0',
+        calcSet: '#3ddc84',
+        slotIn: '#ffd23f',
+      },
+      fx = AU.fx;
+    AU.fx = function (name, ...a) {
+      if (tone[name]) CURSOR.react(tone[name], name === 'deny');
+      return fx.call(this, name, ...a);
+    };
+  },
+  set(on) {
+    this.on = on;
+    document.documentElement.classList.toggle('pixcur', on);
+    this.show();
+  },
+  show() {
+    if (this.el) this.el.classList.toggle('hidden', !(this.on && this.seen));
+  },
+  react(color, shake) {
+    if (!this.el) return;
+    this.flash = performance.now() + 260;
+    this.el.style.setProperty('--flash', color);
+    if (shake) this.rattle = performance.now() + 220;
+  },
+  // which cursor the thing under the pointer calls for
+  pick() {
+    if (game.drag && game.drag.on) return game.drag.over ? 'drop' : 'grabbing';
+    if (game.isDraggingGraph) return 'grabbing';
+    if ($('yscale').classList.contains('drag')) return 'updown';
+    const el = underPointer(this.x, this.y);
+    if (!el) return 'arrow';
+    const c = (s) => el.closest(s);
+    if (c('button:disabled,.item.off,.rjcard.used,.jpick.no,input:disabled')) return 'no';
+    if (c('.slot')) return game.selectedId ? 'drop' : c('.slot.filled') ? 'hand' : 'target';
+    if (c('#hand-container .card')) return 'grab';
+    if (c('input[type=range]')) return 'leftright';
+    if (c('button,.tab,.pk,.coll-item,.jpick,.rjbig,#menu-fan .card,.rjslot .rjcard')) return 'hand';
+    if (c('#yscale')) return 'updown';
+    if (c('#graph-wrap')) return 'move';
+    if (c('[data-tip],[data-rj]')) return 'help';
+    return game.scene === 'game' && game.state === 'resolving' && !c('.modal') ? 'wait' : 'arrow';
+  },
+  refresh() {
+    if (!this.on || !this.seen) return;
+    const s = this.pick();
+    if (s === this.state) return;
+    this.state = s;
+    const C = CURSORS[s];
+    this.img.src = C.url;
+    this.el.dataset.c = s;
+    this.el.style.setProperty('--glow', C.glow || 'transparent');
+    this.place();
+  },
+  place(jx = 0, jy = 0) {
+    const h = (CURSORS[this.state] || CURSORS.arrow).hot;
+    this.el.style.transform = `translate(${this.x - h[0] * 2 + jx}px,${this.y - h[1] * 2 + jy}px)`;
+  },
+  frame(t) {
+    if (!this.on || !this.seen) return;
+    if (t - this.t > 90) {
+      this.t = t;
+      this.refresh();
+    } // what is under a still pointer can change
+    const juice = game.settings.juice;
+    let jx = 0,
+      jy = 0;
+    if (juice && t < FX.shakeEnd) {
+      const k = (Math.min(10, FX.shakeI * 0.45) * (FX.shakeEnd - t)) / FX.shakeDur;
+      jx = Math.round((Math.random() - 0.5) * k * 2);
+      jy = Math.round((Math.random() - 0.5) * k * 2);
+    }
+    if (juice && t < this.rattle) jx += Math.round(Math.sin(t / 14) * 4);
+    this.el.classList.toggle('flash', t < this.flash);
+    this.place(jx, jy);
+  },
+};
+
+/* =====================================================================
+   EASTER EGG  ·  turn all five menu cards into Jokers
+   ===================================================================== */
+// the OTWT logo
+const OTWT_LOGO =
+  'data:image/png;base64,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';
+const OTWT = {
+  on: false,
+  run: 0,
+  timers: [],
+  reset() {
+    this.on = false;
+    this.run++;
+    this.timers.forEach(clearTimeout);
+    this.timers = [];
+  },
+  check() {
+    const cards = [...$('menu-fan').querySelectorAll('.card')];
+    if (this.on || cards.length !== 5 || !cards.every((c) => c.querySelector('.face.joker'))) return;
+    this.on = true;
+    const run = ++this.run,
+      later = (ms, f) =>
+        this.timers.push(
+          setTimeout(() => {
+            if (run === this.run && game.scene === 'menu') f();
+          }, ms),
+        );
+    AU.fx('joker');
+    FX.pulse(3);
+    cards.forEach((c, i) =>
+      later(800 + i * 240, () => {
+        c.querySelector('.face').outerHTML =
+          `<div class="face otwt">${i ? `<span class="ltr">${'OTWT'[i - 1]}</span>` : `<img src="${OTWT_LOGO}" alt="OTWT logo">`}<div class="shine"></div></div>`;
+        c.classList.remove('flip');
+        void c.offsetWidth;
+        c.classList.add('flip');
+        AU.fx('slotIn', i * 2);
+        const [x, y] = centerOf('menu-fan');
+        JUICE.ring(x + (i - 2) * 75, y, '#ffffff', 0.8);
+      }),
+    );
+    later(800 + 5 * 240 + 150, () => {
+      const [x, y] = centerOf('menu-fan');
+      AU.fx('discover');
+      FX.pulse(6);
+      FX.shake(16, 400);
+      BG.pulse = 1.2;
+      confetti(x, y, ['#ffffff', '#cfd8ff', '#ffd23f'], 70);
+    });
+  },
+};
 
 /* =====================================================================
    TUTORIAL SCENE  ·  a guided run that drives the real game
@@ -8414,7 +9053,7 @@ const TUT = {
       target: ['#rj-slots'],
       title: "Riemann's Jokers",
       ribbon: "Tutorial: Riemann's Jokers",
-      body: "These dark cards are <b>Riemann's Jokers</b>: powerful effects you can use <b>once per round</b>, two equipped at a time to begin with. They come in <b>Common, Rare, Epic</b> and, very rarely, <b>Legendary</b>. No pair in this hand reaches 21 HP, so click <b>Trojan Horse</b>, click the big card to play it, and set <b>a = 2, b = 5</b>.",
+      body: "These dark cards are <b>Riemann's Jokers</b>: powerful effects with a limited number of uses each round (weaker cards get two or three, strong ones one), two equipped at a time to begin with. They come in <b>Common, Rare, Epic</b> and, very rarely, <b>Legendary</b>, which also cost <b>gems</b> every time you play them. No pair in this hand reaches 21 HP, so click <b>Trojan Horse</b>, click the big card to play it, and set <b>a = 2, b = 5</b>.",
       wait: (e, d) => e === 'rjPlayed' && d === 'trojan',
       waitText: 'PLAY TROJAN HORSE',
       skip: () => {
@@ -8763,6 +9402,7 @@ window.game = game;
 BG.init();
 MOTES.init();
 JUICE.init();
+CURSOR.init();
 game.applySettings();
 $('tut-body').parentElement.addEventListener('click', (e) => {
   if (TUT.typing && !e.target.closest('button')) TUT.hush();
@@ -8780,5 +9420,6 @@ game.setScene('menu');
   FX.frame(t);
   game.loop(t);
   JUICE.frame(t);
+  CURSOR.frame(t);
   requestAnimationFrame(frame);
 })(performance.now());
