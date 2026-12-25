@@ -1,588 +1,492 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Integreat! - Calculus Roguelike</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://unpkg.com/lucide@latest"></script>
-    <link rel='stylesheet' href='https://cdn-uicons.flaticon.com/3.0.0/uicons-regular-rounded/css/uicons-regular-rounded.css'>
-    
-    <!-- MathJax Configuration -->
-    <script>
-        window.MathJax = {
-            tex: {
-                inlineMath: [['$', '$'], ['\\(', '\\)']]
-            },
-            svg: {
-                fontCache: 'global'
-            }
-        };
-    </script>
-    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Integreat! - Calculus Roguelike</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+<script>
+  // stub keeps legacy calls harmless
+  window.lucide = { createIcons() {} };
+  window.MathJax = { tex: { inlineMath: [['$', '$'], ['\\(', '\\)']] }, svg: { fontCache: 'global' } };
+</script>
+<script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+<style>
+:root{
+  --ink:#120d1e; --panel:#2a2046; --panel2:#3a2d5c; --edge:#5a4a8a;
+  --gold:#ffd23f; --red:#ff4c5b; --blue:#4aa8ff; --green:#3ddc84; --purple:#b36bff; --cream:#fff4d6;
+  --px:'Press Start 2P',monospace; --vt:'VT323',monospace;
+}
+*{box-sizing:border-box}
+.hidden{display:none!important}
+body{margin:0;height:100vh;width:100vw;display:flex;align-items:center;justify-content:center;overflow:hidden;background:#07040f;
+  font-family:var(--vt);font-size:20px;color:var(--cream);user-select:none}
+img[data-spr],.spr{image-rendering:pixelated}
+img{image-rendering:pixelated}
 
-    <style>
-        @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&display=swap');
-        
-        body {
-            font-family: 'JetBrains Mono', monospace;
-            background-color: #020617;
-            color: #e2e8f0;
-            overflow: hidden;
-            user-select: none;
-            margin: 0;
-            padding: 0;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            height: 100vh;
-            width: 100vw;
-        }
+#app-scaler{width:1280px;height:800px;position:relative;transform-origin:center center;overflow:hidden;background:#1a1030}
+#bg,#fx{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;z-index:0}
+#fx{z-index:1;pointer-events:none}
+#app-scaler.nogl{background:linear-gradient(120deg,#2a2060,#7a2a5a,#1f3f7a,#2a2060);background-size:400% 400%;animation:gradmove 12s ease infinite}
+@keyframes gradmove{50%{background-position:100% 50%}}
+.crt::before{content:"";position:absolute;inset:0;z-index:100;pointer-events:none;
+  background:radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.55) 100%),repeating-linear-gradient(transparent 0 2px,rgba(0,0,0,.14) 2px 3px)}
 
-        #app-scaler {
-            width: 1280px;
-            height: 800px;
-            position: relative;
-            transform-origin: center center;
-            box-shadow: 0 0 50px rgba(0,0,0,0.5);
-            background-color: #0f172a;
-            overflow: hidden;
-        }
+/* ---------- floating windows ---------- */
+.win{position:absolute;z-index:12;background:linear-gradient(180deg,var(--panel2),var(--panel));border:4px solid var(--ink);border-radius:14px;
+  box-shadow:0 7px 0 #0b0714,inset 0 0 0 3px var(--edge),0 18px 40px rgba(0,0,0,.55);animation:bob var(--bd,5s) ease-in-out infinite;overflow:hidden}
+.win.grabbing{animation-play-state:paused;box-shadow:0 14px 0 #0b0714,inset 0 0 0 3px var(--gold),0 30px 50px rgba(0,0,0,.6)}
+@keyframes bob{0%,100%{transform:translateY(0) rotate(-.25deg)}50%{transform:translateY(-6px) rotate(.25deg)}}
+.win-title{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;background:var(--ink);color:var(--gold);
+  font-family:var(--px);font-size:10px;letter-spacing:1px;cursor:grab;touch-action:none}
+.win-title:active{cursor:grabbing}
+.win-body{padding:12px}
+.ibtn{width:26px;height:26px;border:3px solid #000;background:var(--panel2);border-radius:6px;display:grid;place-items:center;cursor:pointer;color:var(--gold);font-family:var(--px);font-size:10px;padding:0}
+.ibtn:hover{background:var(--edge)}
+.ibtn img{width:16px;height:16px}
+.collapsible{display:grid;grid-template-rows:1fr;transition:grid-template-rows .35s cubic-bezier(.3,1.2,.5,1)}
+.collapsible>div{overflow:hidden;min-height:0}
+.collapsed .collapsible{grid-template-rows:0fr}
 
-        /* Card Interactions */
-        .card {
-            transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s;
-        }
-        .card:not(.disabled):hover {
-            transform: translateY(-15px) scale(1.05);
-            box-shadow: 0 0 20px rgba(56, 189, 248, 0.4);
-            z-index: 50;
-        }
-        .card.dragging {
-            opacity: 0.5;
-            transform: scale(0.9);
-        }
-        /* Highlight for Hint Powerup */
-        .card.highlight-hint {
-            border-color: #facc15 !important;
-            box-shadow: 0 0 20px rgba(250, 204, 21, 0.6);
-            background-color: #fefce8;
-        }
-        /* Joker Card Style */
-        .card.joker-card {
-            background: linear-gradient(135deg, #ffffff 0%, #f0f9ff 100%);
-            border-color: #a855f7;
-            color: #7e22ce;
-        }
-        .joker-active {
-             color: #d946ef !important; /* Fuchsia for active joker numbers */
-             text-shadow: 0 0 5px rgba(217, 70, 239, 0.5);
-        }
+/* pixel buttons */
+.pbtn{--c:var(--blue);--d:#1f5a9a;font-family:var(--px);font-size:13px;color:#fff;background:var(--c);border:4px solid var(--ink);border-radius:10px;padding:12px 16px;cursor:pointer;
+  box-shadow:0 6px 0 var(--d),0 6px 0 4px var(--ink);text-shadow:2px 2px 0 rgba(0,0,0,.45);transition:transform .08s,filter .15s;position:relative;top:0}
+.pbtn:hover:not(:disabled){filter:brightness(1.15);transform:translateY(-2px)}
+.pbtn:active:not(:disabled){transform:translateY(5px);box-shadow:0 1px 0 var(--d),0 1px 0 4px var(--ink)}
+.pbtn:disabled{filter:grayscale(.9) brightness(.55);cursor:not-allowed}
+.pbtn.gold{--c:#e8a317;--d:#9a6a0a}.pbtn.green{--c:var(--green);--d:#1f8a50}.pbtn.red{--c:var(--red);--d:#a3202f}.pbtn.purple{--c:var(--purple);--d:#6a3aa8}.pbtn.grey{--c:#7a7399;--d:#443f61}
+.pbtn.sm{font-size:11px;padding:7px 10px;display:inline-flex;align-items:center;gap:6px}
+.pbtn.sm img{width:16px;height:16px}
 
-        /* Slot Interactions */
-        .slot { transition: all 0.2s; }
-        .slot.drag-over {
-            background-color: rgba(56, 189, 248, 0.2);
-            border-color: #38bdf8;
-            transform: scale(1.05);
-        }
+/* ---------- HUD ---------- */
+.logo-sm{font-family:var(--px);font-size:17px;color:var(--gold);text-shadow:3px 3px 0 var(--ink),0 0 14px rgba(255,210,63,.5);text-align:center;margin:2px 0 8px;letter-spacing:1px}
+.tut-ribbon{font-family:var(--px);font-size:8px;color:var(--cream);background:var(--purple);border:3px solid var(--ink);border-radius:6px;padding:5px;text-align:center;margin-bottom:8px;animation:pulse 1s infinite}
+.tut-ribbon:empty{display:none}
+@keyframes pulse{50%{filter:brightness(1.4)}}
+.hud-two{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+.stat{background:var(--ink);border-radius:8px;padding:6px;text-align:center}
+.stat label,.lbl{display:block;font-family:var(--px);font-size:7px;color:#a79fd0;margin-bottom:4px;letter-spacing:1px}
+.stat b{font-family:var(--px);font-size:20px;color:#fff;font-weight:400}
+#level-display{font-size:13px;line-height:26px}
+.scorebox{position:relative;background:var(--ink);border:3px solid var(--blue);border-radius:10px;padding:8px;text-align:center;margin-bottom:10px;box-shadow:inset 0 0 18px rgba(74,168,255,.35)}
+.scorebox label{display:block;font-family:var(--px);font-size:7px;color:var(--blue);margin-bottom:6px}
+#score-display{font-family:var(--px);font-size:26px;color:#fff;text-shadow:3px 3px 0 #1f5a9a}
+#score-vfx-anchor{position:absolute;top:0;right:0;width:0;height:0}
+.multbox{background:var(--red);border:3px solid var(--ink);border-radius:10px;padding:8px;text-align:center;margin-bottom:10px;box-shadow:0 4px 0 #a3202f}
+.multbox label{display:block;font-family:var(--px);font-size:7px;color:#ffd3d8;margin-bottom:4px}
+.multbox div{font-family:var(--px);font-size:22px;color:#fff;text-shadow:3px 3px 0 #7a1020}
+.coinbox{display:flex;align-items:center;justify-content:center;gap:8px;background:#3a2a05;border:3px solid var(--gold);border-radius:10px;padding:8px;font-family:var(--px);font-size:20px;color:var(--gold);text-shadow:3px 3px 0 var(--ink)}
+.coinbox img{width:26px;height:26px;animation:spinc 2.4s steps(8) infinite}
+@keyframes spinc{50%{transform:scaleX(.25)}}
 
-        /* VFX */
-        .particle {
-            position: absolute;
-            pointer-events: none;
-            animation: rise 1.5s ease-out forwards;
-            z-index: 100;
-            white-space: nowrap; /* Fix truncation */
-        }
-        @keyframes rise {
-            0% { transform: translateY(0) scale(1); opacity: 1; }
-            100% { transform: translateY(-80px) scale(1.2); opacity: 0; }
-        }
+/* ---------- enemy plate ---------- */
+#enemy-win{overflow:hidden}
+.enemy-grid{display:flex;justify-content:space-between;align-items:center;gap:14px;position:relative}
+#boss-warning-bg{position:absolute;inset:-12px;background:repeating-linear-gradient(45deg,rgba(255,76,91,.25) 0 14px,transparent 14px 28px);animation:stripes 1s linear infinite}
+@keyframes stripes{to{background-position:40px 0}}
+.elabel{font-family:var(--px);font-size:8px;color:var(--red);display:flex;gap:8px;align-items:center;margin-bottom:6px}
+.badge{font-family:var(--px);font-size:7px;color:#fff;padding:3px 6px;border:2px solid var(--ink);border-radius:5px;display:inline-flex;align-items:center;gap:4px;position:relative}
+.badge img{width:12px;height:12px}
+#explosive-badge{background:var(--red);animation:pulse .6s infinite}
+#timed-badge{background:#e8a317;color:var(--ink)}
+.blink-anim{animation:blink 1s steps(1) infinite}.blink-anim-fast{animation:blink .5s steps(1) infinite}
+@keyframes blink{50%{visibility:hidden}}
+#function-display{font-family:var(--vt);font-size:42px;line-height:1;color:#fff;text-shadow:3px 3px 0 var(--ink)}
+#function-display sup{font-size:.6em}
+.hpwrap{width:230px;position:relative}
+.hptxt{display:flex;justify-content:space-between;font-family:var(--px);font-size:8px;margin-bottom:5px;color:#c9c2e8}
+.hpbar{height:20px;background:var(--ink);border:3px solid #000;border-radius:7px;overflow:hidden;position:relative}
+#hp-bar{height:100%;background:linear-gradient(#ff7a86,var(--red) 50%,#c2283a);transition:width .45s cubic-bezier(.3,1.3,.5,1);position:relative}
+.hpbar::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 9px,rgba(0,0,0,.35) 9px 11px);pointer-events:none}
+#enemy-win.hit{animation:hit .3s}
+@keyframes hit{25%{transform:translate(-5px,3px) rotate(-1deg);filter:brightness(1.7)}60%{transform:translate(5px,-2px)}}
 
-        .shake { animation: shake 0.5s cubic-bezier(.36,.07,.19,.97) both; }
-        @keyframes shake {
-            10%, 90% { transform: translate3d(-1px, 0, 0); }
-            20%, 80% { transform: translate3d(2px, 0, 0); }
-            30%, 50%, 70% { transform: translate3d(-4px, 0, 0); }
-            40%, 60% { transform: translate3d(4px, 0, 0); }
-        }
+/* ---------- graph ---------- */
+#graph-wrap{position:relative;height:410px;background:#0a0618;cursor:move;overflow:hidden;border-top:3px solid var(--ink)}
+#graph-canvas{display:block;width:100%;height:100%}
+#math-feedback{position:absolute;top:12px;right:12px;text-align:right;pointer-events:none;transition:opacity .3s;opacity:0}
+.gbox{background:rgba(18,13,30,.92);border:3px solid var(--blue);border-radius:10px;padding:8px 12px}
+#antideriv-display{font-family:var(--vt);font-size:30px;color:var(--blue)}
+#antideriv-display sup{font-size:.6em}
+.ghint{position:absolute;bottom:8px;left:12px;font-size:16px;color:#6e66a0;pointer-events:none}
+#timer-container{position:absolute;top:10px;left:12px;display:flex;align-items:center;gap:6px;color:var(--red);font-family:var(--px);font-size:16px;background:rgba(18,13,30,.9);border:3px solid var(--red);border-radius:8px;padding:6px 10px}
+#timer-container img{width:18px;height:18px}
+#brainpower-indicator{position:absolute;top:56px;left:12px;font-family:var(--px);font-size:8px;display:flex;flex-direction:column;gap:4px}
+#brainpower-indicator>div:first-child{background:var(--purple);border:3px solid var(--ink);padding:5px 8px;border-radius:6px;display:flex;gap:6px;align-items:center;animation:pulse .8s infinite}
+#brainpower-indicator img{width:14px;height:14px}
+#brainpower-timer{color:var(--purple);font-size:12px;font-family:var(--vt)}
+.explode-anim{animation:explode .8s ease-in-out forwards}
+@keyframes explode{0%{transform:scale(1);filter:brightness(1)}40%{transform:scale(.85);filter:brightness(.5) hue-rotate(90deg)}100%{transform:scale(2.6);opacity:0;filter:brightness(10) blur(10px)}}
 
-        /* Explosion Animation */
-        .explode-anim { animation: explode 0.8s ease-in-out forwards; }
-        @keyframes explode {
-            0% { transform: scale(1); filter: brightness(1); }
-            40% { transform: scale(0.8); filter: brightness(0.5) hue-rotate(90deg); }
-            100% { transform: scale(3); opacity: 0; filter: brightness(10) blur(10px); }
-        }
+/* ---------- console ---------- */
+.int-row{display:flex;align-items:center;justify-content:center;gap:14px;padding:4px 0 10px}
+.int-sign{font-family:serif;font-style:italic;font-size:130px;line-height:.9;color:var(--gold);text-shadow:4px 4px 0 var(--ink),0 0 22px rgba(255,210,63,.45);position:relative;top:-6px}
+.slots{display:flex;flex-direction:column;justify-content:space-between;gap:14px}
+.slot{width:70px;height:96px;border:4px dashed #6a5fa0;border-radius:10px;background:rgba(18,13,30,.7);position:relative;cursor:pointer;display:grid;place-items:center;transition:transform .15s,border-color .15s,background .15s;box-shadow:inset 0 4px 10px rgba(0,0,0,.6)}
+.slot .ph{font-family:var(--px);font-size:16px;color:#6a5fa0;pointer-events:none}
+.slot:hover{border-color:var(--gold)}
+.slot.drag-over{border-color:var(--green);background:rgba(61,220,132,.25);transform:scale(1.12) rotate(-2deg)}
+.slot.filled{border-style:solid;border-color:var(--ink);background:transparent;box-shadow:none}
+.slot.ring-yellow-400{box-shadow:0 0 0 4px var(--gold),0 0 26px var(--gold)!important}
+.slotface{position:absolute;left:-4px;top:-4px;width:92px;height:128px;transform:scale(.8);transform-origin:top left;pointer-events:none;animation:slam .25s cubic-bezier(.3,1.8,.5,1)}
+@keyframes slam{from{transform:scale(1.5) rotate(10deg);opacity:0}}
+.fxdx{font-family:var(--vt);font-size:38px;color:#c9c2e8;font-style:italic}
+.evalbox{background:var(--ink);border:3px solid #000;border-radius:10px;padding:8px;text-align:center;box-shadow:inset 0 3px 8px rgba(0,0,0,.7);margin-bottom:4px}
+#calculation-preview{font-size:26px;color:#fff}
+#hint-indicator{font-family:var(--px);font-size:7px;color:var(--green);opacity:0;transition:opacity .2s}
+#validation-msg{height:20px;text-align:center;color:var(--red);font-size:18px}
+#btn-integrate{width:100%;--c:var(--green);--d:#1f8a50;font-size:16px;padding:14px;letter-spacing:2px}
+#btn-integrate:not(:disabled){animation:glowbtn 1.2s infinite}
+@keyframes glowbtn{50%{filter:brightness(1.25)}}
+.logbox{margin-top:12px;background:var(--ink);border-left:6px solid var(--purple);border-radius:8px;padding:8px 10px;min-height:56px;display:flex;align-items:center;justify-content:center;text-align:center;font-size:21px;color:#c9c2e8;line-height:1.1}
 
-        /* Blink Animation */
-        .blink-anim {
-            animation: blink-animation 1s infinite steps(1); 
-        }
+/* ---------- items tray ---------- */
+#powerups-container{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;min-height:70px;align-items:center}
+.item{width:72px;height:80px;background:var(--ink);border:3px solid var(--edge);border-radius:10px;position:relative;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:0;color:var(--cream);font-family:var(--vt);transition:transform .12s}
+.item:hover:not(.off){transform:translateY(-5px) rotate(-3deg);border-color:var(--gold)}
+.item.off{opacity:.45;cursor:not-allowed}
+.item img{width:34px;height:34px}
+.item em{font-style:normal;font-size:17px}
+.item .cnt{position:absolute;top:-8px;right:-8px;background:var(--red);border:3px solid var(--ink);border-radius:50%;width:26px;height:26px;display:grid;place-items:center;font-family:var(--px);font-size:9px;color:#fff}
+.empty{text-align:center;font-size:18px;color:#7d75a8;line-height:1}
 
-        .blink-anim-fast {
-            animation: blink-animation 0.5s infinite steps(1);
-        }
+/* ---------- hand fan ---------- */
+#hand-layer{position:absolute;left:0;right:0;bottom:0;height:230px;z-index:35;pointer-events:none}
+#hand-container{position:absolute;inset:0}
+.card{position:absolute;left:50%;bottom:4px;width:92px;height:128px;margin-left:-46px;pointer-events:auto;cursor:grab;
+  transform:translate(var(--x,0),var(--y,0)) rotate(var(--r,0deg));transform-origin:50% 190%;transition:transform .35s cubic-bezier(.3,1.35,.5,1)}
+.card:hover{z-index:200!important}
+.card.dragging{opacity:.35}
+.card.dealing{animation:deal .6s cubic-bezier(.2,.9,.3,1.15) backwards}
+@keyframes deal{from{transform:translate(560px,-420px) rotate(90deg) scale(.4);opacity:0}}
+.card.popin{animation:popin .35s cubic-bezier(.3,1.6,.5,1) backwards}
+@keyframes popin{from{transform:translate(var(--x),calc(var(--y) - 90px)) rotate(var(--r)) scale(.6);opacity:0}}
+.card.discard{pointer-events:none;animation:disc .4s ease-in forwards}
+@keyframes disc{to{transform:translate(-520px,260px) rotate(-80deg) scale(.4);opacity:0}}
+.face{position:absolute;inset:0;border-radius:10px;background:linear-gradient(155deg,#fffaf0,#f2e5c4 70%,#e2cf9f);border:4px solid var(--ink);
+  box-shadow:0 5px 0 rgba(0,0,0,.45),inset 0 0 0 3px var(--acc,#4aa8ff);transition:transform .2s cubic-bezier(.3,1.8,.5,1),box-shadow .2s;overflow:hidden}
+.card:hover .face{transform:translateY(-52px) rotate(calc(var(--r,0deg) * -1)) scale(1.16) perspective(380px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));
+  box-shadow:0 16px 0 rgba(0,0,0,.3),inset 0 0 0 3px var(--acc,#4aa8ff),0 0 26px var(--acc,#4aa8ff)}
+.card:active .face{cursor:grabbing}
+.face .num{position:absolute;inset:0;display:grid;place-items:center;font-family:var(--px);font-size:42px;color:var(--acc,#4aa8ff);text-shadow:3px 3px 0 rgba(18,13,30,.85)}
+.face .cn{position:absolute;font-family:var(--px);font-size:11px;color:var(--ink);line-height:1.2}
+.face .cn s{display:block;text-decoration:none;font-family:serif;font-style:italic;font-size:14px;color:var(--acc,#4aa8ff)}
+.face .tl{top:6px;left:7px}.face .br{bottom:6px;right:7px;transform:rotate(180deg)}
+.face .shine{position:absolute;inset:0;background:linear-gradient(115deg,transparent 35%,rgba(255,255,255,.65) 50%,transparent 65%);transform:translateX(-120%);pointer-events:none}
+.card:hover .shine{animation:shine .7s}
+@keyframes shine{to{transform:translateX(120%)}}
+.face.joker{background:linear-gradient(135deg,#f6e8ff,#d6b4ff 40%,#8fe1ff 60%,#ffd1f4);background-size:250% 250%;animation:holo 3s linear infinite;--acc:#7a3fd1}
+@keyframes holo{to{background-position:100% 100%}}
+.face.joker .jimg{position:absolute;left:50%;top:50%;width:54px;height:54px;transform:translate(-50%,-50%);animation:jig 1.2s ease-in-out infinite}
+@keyframes jig{50%{transform:translate(-50%,-56%) rotate(6deg)}}
+.face.joker .cn{font-size:6px}
+.card.highlight-hint .face{box-shadow:0 5px 0 rgba(0,0,0,.45),0 0 0 4px var(--gold),0 0 28px var(--gold);animation:hintp .8s infinite alternate}
+@keyframes hintp{to{filter:brightness(1.2)}}
 
-        @keyframes blink-animation {
-            0% { visibility: visible; }
-            49% { visibility: visible; }
-            50% { visibility: hidden; }
-            99% { visibility: hidden; }
-            100% { visibility: visible; }
-        }
+/* ---------- tutorial ---------- */
+#tutorial-modal{position:absolute;left:14px;bottom:14px;width:292px;z-index:58}
+.tut-wrap{display:flex;flex-direction:column;align-items:flex-start;animation:slideup .45s cubic-bezier(.3,1.5,.5,1)}
+@keyframes slideup{from{transform:translateY(80px) scale(.8);opacity:0}}
+#mascot{width:76px;height:76px;margin-left:auto;margin-right:14px;margin-bottom:-12px;position:relative;z-index:2;animation:mbounce 1s ease-in-out infinite;filter:drop-shadow(3px 0 0 #120d1e) drop-shadow(-3px 0 0 #120d1e) drop-shadow(0 3px 0 #120d1e) drop-shadow(0 -3px 0 #120d1e)}
+@keyframes mbounce{50%{transform:translateY(-8px) rotate(-4deg)}}
+.tut-bubble{position:relative;background:var(--cream);color:var(--ink);border:4px solid var(--ink);border-radius:14px;padding:12px 14px;box-shadow:0 7px 0 #0b0714,0 0 0 3px var(--gold);width:100%}
+.tut-bubble h3{margin:0 0 6px;font-family:var(--px);font-size:11px;color:#7a3fd1;line-height:1.4}
+.tut-bubble p{margin:0 0 10px;font-size:19px;line-height:1.02}
+.tut-bubble .tstep{position:absolute;top:-12px;right:12px;font-family:var(--px);font-size:8px;background:var(--purple);color:#fff;border:3px solid var(--ink);border-radius:6px;padding:4px 7px}
+.tut-glow{animation:tglow .9s infinite alternate!important;position:relative}
+@keyframes tglow{to{box-shadow:0 0 0 4px var(--gold),0 0 30px var(--gold)!important}}
+.tut-glow::after{content:"▼";position:absolute;top:-34px;left:50%;margin-left:-10px;font-family:var(--px);font-size:18px;color:var(--gold);text-shadow:2px 2px 0 var(--ink);animation:arrow .6s infinite alternate;z-index:5}
+@keyframes arrow{to{transform:translateY(8px)}}
 
-        /* Screen Flashes */
-        .flash-red { animation: flashRed 0.5s ease-out forwards; }
-        @keyframes flashRed {
-            0% { box-shadow: inset 0 0 0 0 rgba(244, 63, 94, 0); }
-            10% { box-shadow: inset 0 0 100px 50px rgba(244, 63, 94, 0.5); }
-            100% { box-shadow: inset 0 0 0 0 rgba(244, 63, 94, 0); }
-        }
+/* ---------- banners ---------- */
+#banner-layer{position:absolute;inset:0;z-index:80;pointer-events:none;overflow:hidden}
+.banner{position:absolute;left:-10%;width:120%;top:50%;height:150px;margin-top:-75px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;
+  background:var(--bc,#3a6fd8);border-block:6px solid var(--ink);box-shadow:0 10px 0 rgba(0,0,0,.4);animation:bn 2s cubic-bezier(.2,.9,.25,1) forwards;transform:rotate(-3deg)}
+.banner.boss{--bc:#b81c2c;background:repeating-linear-gradient(45deg,#b81c2c 0 20px,#8f1220 20px 40px)}
+.banner.win{--bc:#1f9a56;height:110px;margin-top:-55px}
+.banner.toast{--bc:#5b3fa8;height:84px;margin-top:-250px;animation-duration:1.3s}
+@keyframes bn{0%{transform:translateX(-115%) rotate(-3deg)}16%{transform:translateX(0) rotate(-3deg) scaleY(1.1)}22%{transform:translateX(0) rotate(-3deg)}82%{transform:translateX(0) rotate(-3deg)}100%{transform:translateX(115%) rotate(-3deg)}}
+.bt{font-family:var(--px);font-size:42px;color:#fff;text-shadow:5px 5px 0 var(--ink)}
+.toast .bt{font-size:24px}.win .bt{font-size:34px}
+.bt span{display:inline-block;animation:letter .5s cubic-bezier(.3,1.8,.5,1) backwards;animation-delay:calc(var(--i)*45ms + .2s)}
+@keyframes letter{from{transform:translateY(-40px) scale(.3);opacity:0}}
+.boss .bt{animation:bshake .12s infinite}
+@keyframes bshake{25%{transform:translate(2px,-2px)}75%{transform:translate(-2px,2px)}}
+.bs{font-family:var(--px);font-size:11px;color:var(--cream);text-shadow:3px 3px 0 var(--ink)}
+.bs:empty{display:none}
 
-        .flash-green { animation: flashGreen 0.5s ease-out forwards; }
-        @keyframes flashGreen {
-            0% { box-shadow: inset 0 0 0 0 rgba(52, 211, 153, 0); }
-            10% { box-shadow: inset 0 0 100px 50px rgba(52, 211, 153, 0.5); }
-            100% { box-shadow: inset 0 0 0 0 rgba(52, 211, 153, 0); }
-        }
+/* ---------- screens ---------- */
+.screen{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column}
+#start-screen{z-index:60;background:radial-gradient(ellipse at center,rgba(10,6,24,.25),rgba(10,6,24,.75))}
+#logo{display:flex;gap:2px;margin-bottom:6px}
+#logo span{font-family:var(--px);font-size:76px;color:var(--gold);text-shadow:0 6px 0 #c4861a,0 12px 0 var(--ink),6px 6px 0 var(--ink),-4px 0 0 var(--ink),4px 0 0 var(--ink),0 0 40px rgba(255,210,63,.55);
+  animation:logo 1.8s ease-in-out infinite;animation-delay:calc(var(--i)*110ms);display:inline-block}
+#logo span:nth-child(3n+1){color:var(--red);text-shadow:0 6px 0 #a3202f,0 12px 0 var(--ink),6px 6px 0 var(--ink),-4px 0 0 var(--ink),4px 0 0 var(--ink)}
+#logo span:nth-child(3n+2){color:var(--blue);text-shadow:0 6px 0 #1f5a9a,0 12px 0 var(--ink),6px 6px 0 var(--ink),-4px 0 0 var(--ink),4px 0 0 var(--ink)}
+@keyframes logo{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-14px) rotate(2deg)}}
+.tagline{font-family:var(--px);font-size:12px;color:var(--cream);text-shadow:3px 3px 0 var(--ink);margin-bottom:24px;letter-spacing:2px}
+.start-panels{display:grid;grid-template-columns:1fr 1fr;gap:26px;width:880px;margin-bottom:26px;position:relative;z-index:2}
+.start-panels .win{position:relative;animation-duration:6s}
+.start-panels h3{margin:0 0 8px;font-family:var(--px);font-size:11px}
+.start-panels ul{margin:0;padding-left:20px;font-size:21px;line-height:1.05}
+.start-panels li{margin-bottom:4px}
+.start-btns{display:flex;gap:26px;position:relative;z-index:2}
+.credit{margin-top:22px;font-size:18px;color:#a79fd0}
+#deco{position:absolute;inset:0;pointer-events:none}
+#deco .card{pointer-events:none;animation:decofloat 4s ease-in-out infinite}
+@keyframes decofloat{50%{transform:translate(var(--x),calc(var(--y) - 16px)) rotate(calc(var(--r) + 6deg))}}
+#deco .face{transform:none!important}
 
-        /* CRT Scanline Effect */
-        .crt::before {
-            content: " ";
-            display: block;
-            position: absolute;
-            top: 0; left: 0; bottom: 0; right: 0;
-            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%), linear-gradient(90deg, rgba(255, 0, 0, 0.06), rgba(0, 255, 0, 0.02), rgba(0, 0, 255, 0.06));
-            z-index: 100; /* above everything as all panels are z-50 */
-            background-size: 100% 2px, 3px 100%;
-            pointer-events: none;
-        }
+#shop-screen{z-index:50;background:rgba(4,12,10,.55);backdrop-filter:blur(1px)}
+.shop-panel{position:relative;width:800px;max-height:780px;display:flex;flex-direction:column;animation:shopin .7s cubic-bezier(.3,1.4,.5,1)}
+#shop-screen.leaving .shop-panel{animation:shopout .45s ease-in forwards}
+@keyframes shopin{from{transform:translateY(900px) rotate(6deg)}}
+@keyframes shopout{to{transform:translateY(900px) rotate(-6deg)}}
+.shop-title{font-family:var(--px);font-size:26px;text-align:center;color:var(--green);text-shadow:4px 4px 0 var(--ink),0 0 24px rgba(61,220,132,.6);margin:2px 0 12px}
+#shop-anim-area{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:14px}
+.cell{background:var(--ink);border:3px solid #000;border-radius:10px;padding:10px;text-align:center;position:relative;transition:transform .2s}
+.cell .lbl{margin-bottom:6px}
+.cell>div:not(.lbl):not(#coin-plus-vfx){font-family:var(--px);font-size:24px;color:#fff}
+.cell .cr{display:flex;align-items:center;justify-content:center;gap:8px;color:var(--gold)}
+.cell .cr img{width:26px;height:26px}
+#shop-mult{color:var(--red)!important}
+#coin-plus-vfx{position:absolute;top:50%;left:100%;margin-left:8px;font-family:var(--px);font-size:18px;color:var(--green);opacity:0;white-space:nowrap;transform:translateY(-50%);text-shadow:2px 2px 0 var(--ink);z-index:5}
+.shelf-title{font-family:var(--px);font-size:9px;color:#a79fd0;margin:4px 0 10px;text-align:center}
+#shop-items-container{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
+.shopcard{background:linear-gradient(#fffaf0,#efe0b8);color:var(--ink);border:4px solid var(--ink);border-radius:10px;padding:8px 6px 8px;text-align:center;position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;box-shadow:0 5px 0 rgba(0,0,0,.5);transition:transform .15s}
+.shopcard:hover{transform:translateY(-8px) rotate(-1.5deg)}
+.shopcard>img{width:44px;height:44px;filter:drop-shadow(2px 2px 0 rgba(0,0,0,.4))}
+.shopcard b{font-family:var(--px);font-size:8px;font-weight:400;line-height:1.3;color:#5a2fa8}
+.shopcard p{margin:0 0 10px;font-size:17px;line-height:1;min-height:52px}
+.shopcard .pbtn{margin-top:auto}
+.shopcard .own{position:absolute;top:-10px;left:-10px;background:var(--blue);color:#fff;border:3px solid var(--ink);border-radius:6px;font-family:var(--px);font-size:8px;padding:4px 5px}
+.shopcard.poor{filter:saturate(.5)}
+.pack{grid-column:1/-1;display:flex;align-items:center;gap:14px;margin-top:12px;background:linear-gradient(120deg,#5a2fa8,#b36bff,#5a2fa8);background-size:200% 100%;animation:holo 3s linear infinite;border:4px solid var(--ink);border-radius:12px;padding:10px 14px;box-shadow:0 5px 0 rgba(0,0,0,.5)}
+.pack img.pi{width:48px;height:48px;animation:mbounce 1.2s infinite}
+.pack b{font-family:var(--px);font-size:11px;font-weight:400;color:#fff;text-shadow:3px 3px 0 var(--ink)}
+.pack p{margin:4px 0 0;font-size:19px;line-height:1;color:#f1e6ff}
+.pack .grow{flex:1}
+#shop-boosters-container{display:block}
+.soldout{text-align:center;font-size:20px;color:#7d75a8;margin-top:10px}
+#next-round-warning{font-family:var(--px);font-size:10px;color:var(--red);text-align:center;margin:12px 0 0;animation:pulse .7s infinite;text-shadow:2px 2px 0 var(--ink)}
+.shop-foot{display:flex;justify-content:center;margin-top:16px}
+.shop-body{overflow-y:auto;max-height:520px;padding:0 6px 8px}
 
-        /* Custom Scrollbar */
-        ::-webkit-scrollbar { height: 8px; }
-        ::-webkit-scrollbar-track { background: #1e293b; }
-        ::-webkit-scrollbar-thumb { background: #475569; border-radius: 4px; }
-        ::-webkit-scrollbar-thumb:hover { background: #64748b; }
+#settings-modal{z-index:62;background:rgba(5,2,12,.6)}
+#settings-modal .win{position:relative;width:380px;animation:slideup .35s cubic-bezier(.3,1.5,.5,1)}
+.set-row{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px}
+.set-row b{font-family:var(--px);font-size:10px;font-weight:400}
+.set-row small{display:block;font-size:17px;color:#a79fd0;line-height:1}
+#btn-hints{width:56px;height:28px;border:3px solid var(--ink);border-radius:16px;background:#443f61;position:relative;cursor:pointer;padding:0;transition:background .2s}
+#hint-knob{width:18px;height:18px;border:3px solid var(--ink);background:#fff;border-radius:50%;position:absolute;top:2px;left:2px;transition:transform .2s cubic-bezier(.3,1.6,.5,1);box-sizing:content-box;width:14px;height:14px}
+#btn-hints.on{background:var(--green)}#btn-hints.on #hint-knob{transform:translateX(26px)}
 
-        /* Tutorial Overlay Animation */
-        @keyframes slideIn {
-            from { transform: translateY(20px); opacity: 0; }
-            to { transform: translateY(0); opacity: 1; }
-        }
-        
-        /* Floating Anim for Shop */
-        @keyframes floatUpFade {
-            0% { transform: translateY(0) scale(1); opacity: 1; }
-            100% { transform: translateY(-30px) scale(1.1); opacity: 0; }
-        }
-    </style>
+#joker-modal{z-index:70;background:rgba(5,2,12,.7)}
+#joker-modal .win{position:relative;padding-bottom:4px;animation:slideup .35s cubic-bezier(.3,1.5,.5,1)}
+.jgrid{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:14px}
+.jgrid button{width:52px;height:60px;border-radius:8px;border:4px solid var(--ink);background:var(--cream);color:var(--ink);font-family:var(--px);font-size:18px;cursor:pointer;box-shadow:0 5px 0 rgba(0,0,0,.5);transition:transform .1s}
+.jgrid button:hover{transform:translateY(-6px) rotate(-4deg);background:var(--purple);color:#fff}
+.linkbtn{background:none;border:0;color:#a79fd0;font-family:var(--px);font-size:9px;cursor:pointer;width:100%;padding:6px}
+.linkbtn:hover{color:#fff}
+
+#game-over-screen{z-index:64;background:radial-gradient(ellipse at center,rgba(40,0,10,.5),rgba(0,0,0,.88));gap:22px}
+#game-over-screen h1{font-family:var(--px);font-size:70px;margin:0;color:var(--red);text-shadow:6px 6px 0 var(--ink),0 0 40px rgba(255,76,91,.7);animation:goshake .25s infinite}
+@keyframes goshake{25%{transform:translate(3px,-2px) rotate(-.5deg)}75%{transform:translate(-3px,2px) rotate(.5deg)}}
+.go-panel{position:relative;animation:none;min-width:380px;text-align:center}
+#death-reason{font-family:var(--px);font-size:12px;line-height:1.6;color:#fff;margin-bottom:16px;padding-bottom:14px;border-bottom:3px dashed var(--edge)}
+.go-stats{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.go-stats div div:last-child{font-family:var(--px);font-size:24px;color:#fff}
+
+/* ---------- vfx ---------- */
+.particle{position:fixed!important;pointer-events:none;animation:rise 1.5s ease-out forwards;white-space:nowrap;font-family:var(--px)!important;font-size:24px!important;
+  text-shadow:3px 3px 0 #120d1e,-2px -2px 0 #120d1e,2px -2px 0 #120d1e,-2px 2px 0 #120d1e}
+@keyframes rise{0%{transform:translateY(0) scale(.6);opacity:1}20%{transform:translateY(-14px) scale(1.25)}100%{transform:translateY(-90px) scale(1);opacity:0}}
+.shake{animation:shake .5s cubic-bezier(.36,.07,.19,.97) both}
+@keyframes shake{10%,90%{transform:translate3d(-1px,0,0)}20%,80%{transform:translate3d(2px,0,0)}30%,50%,70%{transform:translate3d(-4px,0,0)}40%,60%{transform:translate3d(4px,0,0)}}
+#flash-overlay{position:absolute;inset:0;pointer-events:none;z-index:90}
+.flash-red{animation:flashRed .5s ease-out forwards}
+@keyframes flashRed{0%{box-shadow:inset 0 0 0 0 rgba(244,63,94,0)}10%{box-shadow:inset 0 0 120px 60px rgba(244,63,94,.55)}100%{box-shadow:inset 0 0 0 0 rgba(244,63,94,0)}}
+.flash-green{animation:flashGreen .5s ease-out forwards}
+@keyframes flashGreen{0%{box-shadow:inset 0 0 0 0 rgba(52,211,153,0)}10%{box-shadow:inset 0 0 120px 60px rgba(52,211,153,.5)}100%{box-shadow:inset 0 0 0 0 rgba(52,211,153,0)}}
+@keyframes floatUpFade{0%{transform:translateY(-50%) scale(1);opacity:1}100%{transform:translateY(-110%) scale(1.15);opacity:0}}
+.confetti{position:fixed;width:10px;height:10px;pointer-events:none;z-index:300;border:2px solid #120d1e}
+@media (prefers-reduced-motion:reduce){.win,#logo span,.banner .bt span{animation:none!important}}
+</style>
 </head>
 <body>
+<div id="app-scaler" class="crt">
+  <canvas id="bg"></canvas>
+  <canvas id="fx"></canvas>
+  <div id="flash-overlay"></div>
+  <div id="banner-layer"></div>
 
-    <div id="app-scaler" class="crt">
-        <!-- Overlay container for flashes -->
-        <div id="flash-overlay" class="absolute inset-0 pointer-events-none z-[60]"></div>
-
-        <div class="flex flex-col h-full w-full" id="game-wrapper">
-            <!-- TOP HUD -->
-            <div class="h-24 flex justify-between items-center bg-slate-900/90 px-8 border-b border-slate-700 relative z-20 shadow-lg">
-                <div class="flex flex-col">
-                    <h1 class="text-3xl font-bold text-sky-400 tracking-tighter drop-shadow-lg leading-none">INTEGREAT!</h1>
-                    <div class="text-xs text-slate-500 font-bold uppercase tracking-widest mt-1">The Calculus Roguelike</div>
-                </div>
-                
-                <div class="flex gap-8 text-sm items-center">
-                    <!-- Round Info -->
-                    <div class="flex flex-col items-center min-w-[80px]">
-                        <div class="text-[10px] text-slate-400 uppercase tracking-widest font-bold">Round</div>
-                        <div class="flex gap-1 text-2xl font-bold text-white">
-                            <span id="round-display">1</span> 
-                            <span>
-                                <div class="text-[8px] text-slate-500 uppercase tracking-widest font-bold" style="text-align: center; line-height: normal; transform: translateY(2px);">Level</div>
-                                <div class="text-sm text-slate-500" style="text-align: center;" id="level-display">1/5</div>
-                            </span>
-                        </div>
-                    </div>
-
-                    <!-- Score -->
-                    <div class="flex flex-col items-center min-w-[100px] bg-slate-800/50 p-2 rounded border border-slate-700 relative">
-                        <div class="text-[10px] text-emerald-400 uppercase tracking-widest font-bold">Round Score</div>
-                        <div id="score-display" class="text-2xl font-bold text-emerald-300">0</div>
-                        <!-- Score VFX Anchor -->
-                        <div id="score-vfx-anchor" class="absolute top-0 right-0 w-0 h-0"></div>
-                    </div>
-
-                    <!-- Multiplier -->
-                    <div class="flex flex-col items-center min-w-[80px]">
-                        <div class="text-[10px] text-amber-400 uppercase tracking-widest font-bold">Mult</div>
-                        <div class="text-2xl font-bold text-amber-300">x<span id="mult-display">1.0</span></div>
-                    </div>
-
-                    <!-- Coins -->
-                    <div class="flex flex-col items-center min-w-[80px]">
-                        <div class="text-[10px] text-yellow-500 uppercase tracking-widest font-bold">Coins</div>
-                        <div class="text-2xl font-bold text-yellow-400 flex items-center gap-1">
-                            <i data-lucide="coins" class="w-4 h-4"></i>
-                            <span id="coins-display">0</span>
-                        </div>
-                    </div>
-
-                    <button onclick="game.toggleSettings()" class="p-2 hover:bg-slate-700 rounded-full transition-colors">
-                        <i data-lucide="settings" class="w-6 h-6 text-slate-400"></i>
-                    </button>
-                </div>
-            </div>
-
-            <!-- MAIN GAME AREA -->
-            <div class="flex-1 flex p-6 gap-6 min-h-0 relative z-10">
-                
-                <!-- LEFT: VISUALIZER -->
-                <div class="flex-1 bg-slate-900 rounded-2xl border border-slate-700 flex flex-col overflow-hidden relative shadow-2xl">
-                    <!-- Enemy Header -->
-                    <div class="h-20 px-6 bg-slate-800 border-b border-slate-700 flex justify-between items-center shrink-0 relative overflow-hidden">
-                        
-                        <!-- Explosive Warning Background -->
-                        <div id="boss-warning-bg" class="absolute inset-0 bg-rose-900/20 hidden animate-pulse"></div>
-
-                        <div class="flex flex-col justify-center relative z-10">
-                            <div class="flex items-center gap-2">
-                                <div class="text-xs text-rose-400 font-bold uppercase tracking-widest">Enemy Function</div>
-                                <span id="explosive-badge" class="hidden px-2 py-0.5 bg-rose-600 text-white text-[10px] font-bold rounded uppercase tracking-wider animate-pulse">Explosive</span>
-                                <span id="timed-badge" class="hidden px-2 py-0.5 bg-amber-600 text-white text-[10px] font-bold rounded uppercase tracking-wider blink-anim">Timed</span>
-                            </div>
-                            <div id="function-display" class="text-3xl font-bold text-white font-serif italic tracking-wide mt-1">f(x) = ?</div>
-                        </div>
-                        
-                        <div class="text-right w-1/3 relative z-10">
-                            <div class="flex justify-between text-xs mb-1 font-bold">
-                                <span class="text-slate-400">ENEMY HP</span>
-                                <span id="hp-text" class="text-slate-200">100/100</span>
-                            </div>
-                            <div class="h-4 bg-slate-950 rounded-full overflow-hidden border border-slate-600 relative">
-                                <div id="hp-bar" class="h-full bg-rose-500 transition-all duration-300" style="width: 100%"></div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Canvas -->
-                    <div class="flex-1 relative bg-[#050505] cursor-move overflow-hidden group">
-                        <canvas id="graph-canvas" class="block w-full h-full"></canvas>
-                        
-                        <!-- Antiderivative Hint -->
-                        <div id="math-feedback" class="absolute top-4 right-4 text-right pointer-events-none transition-opacity duration-300 opacity-0">
-                            <div class="bg-slate-900/90 backdrop-blur p-4 rounded-xl border border-slate-700 shadow-xl">
-                                <div class="text-[10px] text-slate-400 uppercase tracking-wider font-bold mb-1">Antiderivative F(x)</div>
-                                <div id="antideriv-display" class="text-2xl text-sky-400 font-serif italic">?</div>
-                            </div>
-                        </div>
-
-                        <div class="absolute bottom-4 left-4 pointer-events-none text-xs text-slate-600 opacity-50 group-hover:opacity-100 transition-opacity">
-                            Scroll to Zoom • Drag to Pan
-                        </div>
-
-                        <!-- Timer (Hidden unless Timed Mode) -->
-                        <span id="timer-container" class="absolute top-4 left-4 hidden ml-2 flex items-center gap-1 text-rose-500">
-                            <i data-lucide="timer" class="w-4 h-4"></i>
-                            <span id="timer-display" class="font-mono text-xl">00</span>
-                        </span>
-                    
-                        <!-- Brainpower Active Indicator -->
-                        <div id="brainpower-indicator" class="hidden absolute top-4 left-4 flex flex-col items-start gap-1">
-                            <div class="px-3 py-1 bg-purple-600 text-white text-xs font-bold rounded shadow-lg animate-pulse flex items-center gap-2">
-                                <i data-lucide="brain-circuit" class="w-3 h-3"></i> BRAINPOWER
-                            </div>
-                            <div class="text-xs font-mono text-purple-400" id="brainpower-timer">100s</div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- RIGHT: INTEGRATION CONSOLE -->
-                <div class="w-[400px] flex flex-col gap-4">
-                    
-                    <!-- Main Console -->
-                    <div class="bg-slate-800 rounded-2xl border border-slate-700 shadow-xl overflow-hidden flex flex-col relative">
-                        <!-- Scanline overlay specific to console -->
-                        <div class="absolute inset-0 bg-gradient-to-b from-transparent to-slate-900/50 pointer-events-none"></div>
-
-                        <div class="p-3 bg-slate-700/50 border-b border-slate-700 text-center">
-                            <h2 class="text-xs font-bold text-slate-300 uppercase tracking-[0.3em]">Integration Console</h2>
-                        </div>
-                        
-                        <div class="p-6 flex flex-col items-center gap-4 bg-slate-800 relative z-10">
-                            
-                            <!-- Integral UI -->
-                            <div class="flex items-center justify-center gap-6 w-full py-2">
-                                <div class="text-slate-500 font-serif italic text-[6rem] leading-none select-none relative" style="top: -10px;">∫</div>
-                                
-                                <!-- Slots Container -->
-                                <div class="flex flex-col justify-between h-28">
-                                    <!-- Upper Bound (b) -->
-                                    <div id="slot-b" class="slot w-16 h-12 bg-slate-900 border-2 border-dashed border-slate-600 rounded-lg flex items-center justify-center text-xl font-bold text-white cursor-pointer hover:border-sky-400 transition-colors shadow-inner" data-slot="b">
-                                        <span class="text-slate-600 text-xs pointer-events-none font-sans">b</span>
-                                    </div>
-                                    
-                                    <!-- Lower Bound (a) -->
-                                    <div id="slot-a" class="slot w-16 h-12 bg-slate-900 border-2 border-dashed border-slate-600 rounded-lg flex items-center justify-center text-xl font-bold text-white cursor-pointer hover:border-sky-400 transition-colors shadow-inner" data-slot="a">
-                                        <span class="text-slate-600 text-xs pointer-events-none font-sans">a</span>
-                                    </div>
-                                </div>
-
-                                <div class="text-2xl font-serif italic text-white/50">f(x) dx</div>
-                            </div>
-
-                            <!-- Preview Screen -->
-                            <div class="w-full space-y-1">
-                                <div class="flex justify-between items-end px-1">
-                                    <div class="text-[10px] text-slate-400 uppercase tracking-wider font-bold">Evaluation (FToC)</div>
-                                    <div class="text-[10px] text-emerald-400 font-bold tracking-wider opacity-0" id="hint-indicator">HINTS ACTIVE</div>
-                                </div>
-                                <div class="bg-slate-950 p-3 rounded-lg border border-slate-700 font-mono text-sm text-center shadow-[inset_0_2px_4px_rgba(0,0,0,0.5)]">
-                                    <div id="calculation-preview" class="text-lg text-white/90">
-                                        ? - ? = <span class="text-slate-600">?</span>
-                                    </div>
-                                </div>
-                                <div id="validation-msg" class="text-[12px] text-rose-500 text-center h-4 font-bold tracking-wide"></div>
-                            </div>
-
-                            <!-- Action Button -->
-                            <button id="btn-integrate" class="w-full py-3 bg-sky-600 hover:bg-sky-500 text-white font-bold text-xl tracking-widest rounded-lg shadow-[0_4px_0_rgb(12,74,110)] active:shadow-none active:translate-y-1 transition-all disabled:opacity-50 disabled:cursor-not-allowed disabled:shadow-none disabled:active:translate-y-0" disabled>
-                                INTEGRATE
-                            </button>
-                        </div>
-                    </div>
-
-                    <!-- Message Log -->
-                    <div class="bg-slate-900 rounded-xl border-l-4 border-slate-600 p-4 min-h-[4.5rem] flex items-center justify-center text-center shadow-lg">
-                        <div id="message-log" class="text-sm text-slate-400 font-medium">
-                            Drag cards to start integrating.
-                        </div>
-                    </div>
-
-                </div>
-            </div>
-
-            <!-- BOTTOM: HAND & POWERUPS -->
-            <div class="h-44 bg-slate-900 border-t border-slate-700 relative z-20 flex shadow-[0_-10px_40px_rgba(0,0,0,0.5)] overflow-visible">
-                
-                <!-- Hand Side -->
-                <div class="flex-1 flex flex-col min-w-0 border-r border-slate-700">
-                    <div class="relative z-10 text-[10px] text-slate-500 px-6 py-2 uppercase tracking-widest font-bold flex justify-between" style="z-index: 1;">
-                        <span>Your Deck</span>
-                        <span class="text-sky-500" id="tutorial-msg"></span>
-                    </div>
-                    <!-- Cards -->
-                    <div class="relative z-20 flex-1 overflow-x-auto px-6 pt-3 pb-0 flex items-center gap-4" id="hand-container">
-                        <!-- Cards Injected Here -->
-                    </div>
-                </div>
-
-                <!-- Powerups Side -->
-                <div class="w-32 bg-slate-800 flex flex-col p-2 gap-2 overflow-y-auto" id="powerups-container">
-                    <!-- Buttons Injected Here -->
-                    <div class="text-[10px] text-slate-500 uppercase text-center font-bold tracking-widest mb-1">Items</div>
-                </div>
-
-            </div>
-
-        </div>
-    
-
-        <!-- SCREENS & MODALS -->
-
-        <!-- Tutorial Popup Modal -->
-        <div id="tutorial-modal" class="hidden absolute bottom-48 left-1/2 transform -translate-x-1/2 z-50 w-[500px]">
-            <div class="bg-slate-800/95 border border-sky-500/50 p-6 rounded-xl shadow-2xl backdrop-blur-md relative animate-[slideIn_0.3s_ease-out]">
-                <h3 class="text-sky-400 font-bold uppercase tracking-wider mb-2" id="tutorial-title">Tutorial</h3>
-                <p class="text-slate-200 text-sm leading-relaxed mb-4" id="tutorial-body">...</p>
-                <div class="text-right">
-                    <button onclick="document.getElementById('tutorial-modal').classList.add('hidden')" class="text-xs text-slate-500 hover:text-white uppercase font-bold tracking-widest">Dismiss</button>
-                </div>
-            </div>
-        </div>
-
-        <!-- Joker Selection Modal -->
-        <div id="joker-modal" class="hidden absolute inset-0 bg-slate-950/80 z-[70] flex items-center justify-center backdrop-blur-sm">
-            <div class="bg-slate-900 border border-purple-500 p-8 rounded-2xl shadow-2xl flex flex-col items-center">
-                <h2 class="text-2xl font-bold text-white mb-4">Select Joker Value</h2>
-                <div class="grid grid-cols-5 gap-4 mb-6">
-                    <!-- Buttons 0-9 Generated in JS -->
-                    <button onclick="game.selectJokerValue(0)" class="w-12 h-12 bg-slate-800 hover:bg-purple-600 text-white font-bold rounded border border-slate-700 transition-colors">0</button>
-                    <button onclick="game.selectJokerValue(1)" class="w-12 h-12 bg-slate-800 hover:bg-purple-600 text-white font-bold rounded border border-slate-700 transition-colors">1</button>
-                    <button onclick="game.selectJokerValue(2)" class="w-12 h-12 bg-slate-800 hover:bg-purple-600 text-white font-bold rounded border border-slate-700 transition-colors">2</button>
-                    <button onclick="game.selectJokerValue(3)" class="w-12 h-12 bg-slate-800 hover:bg-purple-600 text-white font-bold rounded border border-slate-700 transition-colors">3</button>
-                    <button onclick="game.selectJokerValue(4)" class="w-12 h-12 bg-slate-800 hover:bg-purple-600 text-white font-bold rounded border border-slate-700 transition-colors">4</button>
-                    <button onclick="game.selectJokerValue(5)" class="w-12 h-12 bg-slate-800 hover:bg-purple-600 text-white font-bold rounded border border-slate-700 transition-colors">5</button>
-                    <button onclick="game.selectJokerValue(6)" class="w-12 h-12 bg-slate-800 hover:bg-purple-600 text-white font-bold rounded border border-slate-700 transition-colors">6</button>
-                    <button onclick="game.selectJokerValue(7)" class="w-12 h-12 bg-slate-800 hover:bg-purple-600 text-white font-bold rounded border border-slate-700 transition-colors">7</button>
-                    <button onclick="game.selectJokerValue(8)" class="w-12 h-12 bg-slate-800 hover:bg-purple-600 text-white font-bold rounded border border-slate-700 transition-colors">8</button>
-                    <button onclick="game.selectJokerValue(9)" class="w-12 h-12 bg-slate-800 hover:bg-purple-600 text-white font-bold rounded border border-slate-700 transition-colors">9</button>
-                </div>
-                <button onclick="game.cancelJoker()" class="text-sm text-slate-500 hover:text-white uppercase font-bold tracking-widest">Cancel</button>
-            </div>
-        </div>
-
-        <!-- Start Screen -->
-        <div id="start-screen" class="absolute inset-0 bg-slate-950 z-50 flex items-center justify-center">
-            <div class="max-w-4xl w-full p-10 bg-slate-900 border border-slate-700 rounded-3xl shadow-2xl flex flex-col items-center relative overflow-hidden">
-                <!-- Decorative BG -->
-                <div class="absolute inset-0 bg-[url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0MCIgaGVpZ2h0PSI0MCIgdmlld0JveD0iMCAwIDQwIDQwIj48ZyBmaWxsLXJ1bGU9ImV2ZW5vZGQiPjxwYXRoIGQ9Ik0wIDQwaDQwVjBIMHY0MHptMjAgMjBWMjBoMjB2MjBIMjB6IiBmaWxsPSIjMWUyOTNiIiBmaWxsLW9wYWNpdHk9IjAuMSIvPjwvZz48L3N2Zz4=')] opacity-20"></div>
-                
-                <h1 class="text-7xl font-bold text-sky-400 tracking-tighter mb-4 drop-shadow-2xl relative z-10">INTEGREAT!</h1>
-                <p class="text-slate-400 text-xl mb-10 font-light relative z-10">The Calculus Roguelike</p>
-                
-                <div class="grid grid-cols-2 gap-8 text-left mb-10 w-full relative z-10">
-                    <div class="bg-slate-800/80 p-6 rounded-2xl border border-slate-700 backdrop-blur-sm">
-                        <h3 class="text-sky-400 font-bold mb-3 flex items-center gap-2 text-lg"><i data-lucide="calculator" class="w-5 h-5"></i> Core Mechanics</h3>
-                        <ul class="text-sm text-slate-300 space-y-2 list-disc pl-5 leading-relaxed">
-                            <li>Calculate area: $\int_a^b f(x) dx$.</li>
-                            <li><b>Damage = Area</b>.</li>
-                            <li><b>Overkill Penalty:</b> Dealing extra damage reduces score! Formula: $1 + 2 \times \%_{extra}$.</li>
-                            <li><b>Exact Kill:</b> Hit 0 HP exactly for a massive bonus!</li>
-                        </ul>
-                    </div>
-                    <div class="bg-slate-800/80 p-6 rounded-2xl border border-slate-700 backdrop-blur-sm">
-                        <h3 class="text-rose-400 font-bold mb-3 flex items-center gap-2 text-lg"><i data-lucide="bomb" class="w-5 h-5"></i> Danger Zones</h3>
-                        <ul class="text-sm text-slate-300 space-y-2 list-disc pl-5 leading-relaxed">
-                            <li><b>Explosive Bosses:</b> Appear every 3 rounds.</li>
-                            <li><b>The Rule:</b> You MUST kill them exactly.</li>
-                            <li><b>Failure:</b> Overkilling a Boss ends the run instantly.</li>
-                            <li>Regular Explosives reset Round Score to 0.</li>
-                        </ul>
-                    </div>
-                </div>
-
-                <div class="flex gap-6 relative z-10">
-                    <button onclick="game.startTutorial()" class="px-8 py-4 bg-slate-700 hover:bg-slate-600 text-white font-bold text-lg rounded-xl transition-all border border-slate-600 hover:border-slate-500">
-                        PLAY TUTORIAL
-                    </button>
-                    <button onclick="game.startRun()" class="px-12 py-4 bg-sky-600 hover:bg-sky-500 text-white font-bold text-lg rounded-xl shadow-lg shadow-sky-900/50 transition-all hover:-translate-y-1">
-                        START NEW RUN
-                    </button>
-                </div>
-                
-                <div class="mt-8 text-xs text-slate-600 font-mono relative z-10">
-                    Made by Rohan Inampudi
-                </div>
-            </div>
-        </div>
-
-        <!-- SHOP / ROUND END SCREEN -->
-        <div id="shop-screen" class="hidden absolute inset-0 bg-slate-950 z-40 flex items-center justify-center">
-            <div class="max-w-4xl w-full p-8 bg-slate-900 border border-slate-700 rounded-3xl shadow-2xl text-center relative overflow-visible flex flex-col max-h-[90vh]">
-                <!-- Decorative BG -->
-                <div class="absolute inset-0 bg-[url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0MCIgaGVpZ2h0PSI0MCIgdmlld0JveD0iMCAwIDQwIDQwIj48ZyBmaWxsLXJ1bGU9ImV2ZW5vZGQiPjxwYXRoIGQ9Ik0wIDQwaDQwVjBIMHY0MHptMjAgMjBWMjBoMjB2MjBIMjB6IiBmaWxsPSIjMWUyOTNiIiBmaWxsLW9wYWNpdHk9IjAuMSIvPjwvZz48L3N2Zz4=')] opacity-20"></div>
-
-                <h2 class="text-4xl font-bold text-white mb-2 relative z-10">ROUND COMPLETE</h2>
-                <div class="w-24 h-1 bg-sky-500 mx-auto mb-6 rounded-full relative z-10"></div>
-
-                <!-- Score Animation Area -->
-                <div class="relative z-10 mb-6 font-mono text-xl grid grid-cols-3 gap-4 shrink-0" id="shop-anim-area">
-                    <!-- Dynamic Animation will happen here -->
-                    <div class="flex flex-col items-center bg-slate-800 p-4 rounded-xl border border-slate-700">
-                        <div class="text-xs text-slate-400 mb-1">ROUND SCORE</div>
-                        <div class="text-3xl text-white font-bold" id="shop-score">0</div>
-                    </div>
-                    <div class="flex flex-col items-center bg-slate-800 p-4 rounded-xl border border-slate-700">
-                        <div class="text-xs text-amber-400 mb-1">MULT</div>
-                        <div class="text-3xl text-amber-300 font-bold" id="shop-mult">x1.0</div>
-                    </div>
-                    <div class="flex flex-col items-center bg-slate-800 p-4 rounded-xl border border-slate-700 relative">
-                        <div class="text-xs text-yellow-500 mb-1">TOTAL COINS</div>
-                        <div class="flex items-center text-3xl text-yellow-400 font-bold gap-1">
-                            <i data-lucide="coins" class="w-6 h-6"></i>
-                            <span id="shop-coins">0</span>
-                        </div>
-                        <div id="coin-plus-vfx" class="absolute top-1/2 left-full ml-2 text-2xl font-bold text-emerald-400 opacity-0 transform -translate-y-1/2 whitespace-nowrap">+0</div>
-                    </div>
-                </div>
-
-                <!-- Shop Items Container -->
-                <div class="flex-1 overflow-y-auto mb-6 pr-2 relative z-10 space-y-6">
-                    
-                    <!-- Standard Items -->
-                    <div class="bg-slate-800/80 p-6 rounded-xl border border-dashed border-slate-700">
-                        <div class="flex items-center justify-center gap-2 mb-4">
-                            <i data-lucide="shopping-cart" class="w-5 h-5 text-slate-400"></i>
-                            <h3 class="text-lg font-bold text-slate-300 uppercase tracking-widest">Supply Shop</h3>
-                        </div>
-                        
-                        <div class="grid grid-cols-2 gap-4" id="shop-items-container">
-                            <!-- Injected via JS -->
-                        </div>
-                    </div>
-
-                    <!-- Boosters -->
-                    <div class="bg-purple-900/30 p-6 rounded-xl border border-dashed border-purple-500/50">
-                        <div class="flex items-center justify-center gap-2 mb-4">
-                            <i data-lucide="sparkles" class="w-5 h-5 text-purple-400"></i>
-                            <h3 class="text-lg font-bold text-purple-300 uppercase tracking-widest">Booster Packs</h3>
-                        </div>
-                        <div class="grid grid-cols-2 gap-4" id="shop-boosters-container">
-                            <!-- Injected via JS -->
-                        </div>
-                    </div>
-                </div>
-                
-                <div id="next-round-warning" class="mb-4 text-rose-400 font-bold uppercase tracking-widest animate-pulse hidden relative z-10 shrink-0">
-                    Warning: Explosive Boss Approaching
-                </div>
-
-                <button onclick="game.nextRound()" class="px-10 py-4 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xl rounded-xl shadow-lg transition-all transform hover:-translate-y-1 relative z-10 shrink-0">
-                    START NEXT ROUND
-                </button>
-            </div>
-        </div>
-
-        <!-- Settings Modal -->
-        <div id="settings-modal" class="hidden absolute inset-0 bg-black/50 z-50 flex items-center justify-center backdrop-blur-sm">
-            <div class="w-96 bg-slate-900 border border-slate-700 rounded-xl shadow-2xl overflow-hidden">
-                <div class="p-4 bg-slate-800 border-b border-slate-700 flex justify-between items-center">
-                    <h2 class="text-white font-bold">Settings</h2>
-                    <button onclick="game.toggleSettings()" class="text-slate-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
-                </div>
-                <div class="p-6 space-y-6">
-                    <!-- Hints Toggle -->
-                    <div class="flex items-center justify-between">
-                        <div>
-                            <div class="text-white font-bold">Enable Hints</div>
-                            <div class="text-xs text-slate-400 w-48">Show antiderivative and calculation preview.</div>
-                        </div>
-                        <button id="btn-hints" onclick="game.toggleHints()" class="w-12 h-6 rounded-full bg-slate-700 relative transition-colors">
-                            <div id="hint-knob" class="w-4 h-4 bg-white rounded-full absolute top-1 left-1 transition-transform"></div>
-                        </button>
-                    </div>
-                    <div class="pt-4 border-t border-slate-800">
-                        <button onclick="location.reload()" class="w-full py-2 bg-rose-900/50 hover:bg-rose-900 text-rose-200 text-sm font-bold rounded border border-rose-800 transition-colors">ABORT RUN</button>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Game Over Screen -->
-        <div id="game-over-screen" class="hidden absolute inset-0 bg-slate-950/90 z-50 flex items-center justify-center flex-col gap-6 backdrop-blur">
-            <h1 class="text-7xl font-bold text-rose-500 mb-2 drop-shadow-[0_0_25px_rgba(244,63,94,0.6)] animate-pulse">GAME OVER</h1>
-            
-            <div class="bg-slate-900 p-8 rounded-2xl border border-slate-800 min-w-[350px] text-center shadow-2xl">
-                <div id="death-reason" class="text-xl text-white font-bold mb-6 border-b border-slate-800 pb-4">Use Reason Here</div>
-                
-                <div class="grid grid-cols-2 gap-4 mb-2">
-                    <div>
-                        <div class="text-xs text-slate-500 uppercase tracking-widest">Rounds</div>
-                        <div id="final-round" class="text-2xl font-bold text-white">0</div>
-                    </div>
-                    <div>
-                        <div class="text-xs text-slate-500 uppercase tracking-widest">Coins</div>
-                        <div id="final-coins" class="text-2xl font-bold text-yellow-400">0</div>
-                    </div>
-                </div>
-            </div>
-            <button onclick="location.reload()" class="px-10 py-4 bg-white text-slate-900 font-bold rounded-xl hover:bg-sky-400 hover:text-white transition-colors text-lg">TRY AGAIN</button>
-        </div>
+  <!-- ===== FLOATING MENUS ===== -->
+  <div id="hud" class="win" style="left:14px;top:14px;width:216px;--bd:5.2s">
+    <div class="win-title"><span>STATUS</span><button class="ibtn" onclick="game.toggleSettings()" title="Settings"><img data-spr="gear"></button></div>
+    <div class="win-body">
+      <div class="logo-sm">INTEGREAT!</div>
+      <div class="tut-ribbon" id="tutorial-msg"></div>
+      <div class="hud-two">
+        <div class="stat"><label>ROUND</label><b id="round-display">1</b></div>
+        <div class="stat"><label>LEVEL</label><b id="level-display" class="text-slate-500">1/5</b></div>
+      </div>
+      <div class="scorebox" id="score-box"><label>ROUND SCORE</label><div id="score-display">0</div><div id="score-vfx-anchor"></div></div>
+      <div class="multbox"><label>MULT</label><div>x<span id="mult-display">1.0</span></div></div>
+      <div class="coinbox"><img data-spr="coin"><span id="coins-display">0</span></div>
     </div>
+  </div>
 
-    <script>
+  <div id="enemy-win" class="win" style="left:244px;top:14px;width:574px;--bd:6.1s">
+    <div class="win-body" style="padding:14px 16px">
+      <div id="boss-warning-bg" class="hidden"></div>
+      <div class="enemy-grid">
+        <div>
+          <div class="elabel">ENEMY FUNCTION
+            <span id="explosive-badge" class="badge hidden"><img data-spr="bomb">EXPLOSIVE</span>
+            <span id="timed-badge" class="badge hidden blink-anim"><img data-spr="clock">TIMED</span>
+          </div>
+          <div id="function-display">f(x) = ?</div>
+        </div>
+        <div class="hpwrap">
+          <div class="hptxt"><span>ENEMY HP</span><span id="hp-text">100/100</span></div>
+          <div class="hpbar"><div id="hp-bar" style="width:100%"></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="graph-win" class="win" style="left:244px;top:128px;width:574px;--bd:7s">
+    <div class="win-title"><span>GRAPH</span><button class="ibtn" id="graph-collapse" onclick="game.toggleGraph()" title="Collapse / expand">▾</button></div>
+    <div class="collapsible"><div>
+      <div id="graph-wrap">
+        <canvas id="graph-canvas"></canvas>
+        <div id="math-feedback"><div class="gbox"><div class="lbl" style="color:#8fb8ff">ANTIDERIVATIVE F(x)</div><div id="antideriv-display">?</div></div></div>
+        <div class="ghint">Scroll to zoom · drag to pan</div>
+        <div id="timer-container" class="hidden"><img data-spr="clock"><span id="timer-display">00</span></div>
+        <div id="brainpower-indicator" class="hidden"><div><img data-spr="brain">BRAINPOWER</div><div id="brainpower-timer">100s</div></div>
+      </div>
+    </div></div>
+  </div>
+
+  <div id="console-win" class="win" style="left:834px;top:14px;width:432px;--bd:5.6s">
+    <div class="win-title"><span>INTEGRATION CONSOLE</span></div>
+    <div class="win-body">
+      <div class="int-row">
+        <div class="int-sign">∫</div>
+        <div class="slots">
+          <div id="slot-b" class="slot" data-slot="b"><span class="ph">b</span></div>
+          <div id="slot-a" class="slot" data-slot="a"><span class="ph">a</span></div>
+        </div>
+        <div class="fxdx">f(x) dx</div>
+      </div>
+      <div class="lbl" style="display:flex;justify-content:space-between"><span>EVALUATION (FTOC)</span><span id="hint-indicator">HINTS ACTIVE</span></div>
+      <div class="evalbox"><div id="calculation-preview"><span class="text-slate-600">? - ? = ?</span></div></div>
+      <div id="validation-msg"></div>
+      <button id="btn-integrate" class="pbtn" disabled>INTEGRATE!</button>
+      <div class="logbox"><div id="message-log">Drag cards to start integrating.</div></div>
+    </div>
+  </div>
+
+  <div id="items-win" class="win" style="left:1000px;top:560px;width:266px;--bd:6.6s">
+    <div class="win-title"><span>ITEMS</span></div>
+    <div class="win-body"><div id="powerups-container"></div></div>
+  </div>
+
+  <!-- ===== HAND ===== -->
+  <div id="hand-layer"><div id="hand-container"></div></div>
+
+  <!-- ===== TUTORIAL BUBBLE ===== -->
+  <div id="tutorial-modal" class="hidden">
+    <div class="tut-wrap">
+      <img id="mascot" data-spr="mascot" alt="">
+      <div class="tut-bubble">
+        <div class="tstep" id="tutorial-step">LESSON 1/4</div>
+        <h3 id="tutorial-title">Tutorial</h3>
+        <p id="tutorial-body">...</p>
+        <button class="pbtn sm green" onclick="game.dismissTutorial()">GOT IT!</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== JOKER MODAL ===== -->
+  <div id="joker-modal" class="screen hidden">
+    <div class="win">
+      <div class="win-title" style="cursor:default"><span>SELECT JOKER VALUE</span></div>
+      <div class="win-body" style="padding:18px">
+        <div class="jgrid" id="joker-grid"></div>
+        <button class="linkbtn" onclick="game.cancelJoker()">CANCEL</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== START ===== -->
+  <div id="start-screen" class="screen">
+    <div id="deco"></div>
+    <div id="logo"></div>
+    <div class="tagline">THE CALCULUS ROGUELIKE</div>
+    <div class="start-panels">
+      <div class="win" style="--bd:5s"><div class="win-title"><span>CORE MECHANICS</span></div><div class="win-body">
+        <ul><li>Calculate area: $\int_a^b f(x) dx$.</li><li><b>Damage = Area</b>.</li>
+        <li><b>Overkill Penalty:</b> extra damage costs score! $1 + 2 \times \%_{extra}$.</li><li><b>Exact Kill:</b> hit 0 HP exactly for a massive bonus!</li></ul></div></div>
+      <div class="win" style="--bd:6s"><div class="win-title" style="color:var(--red)"><span>DANGER ZONES</span></div><div class="win-body">
+        <ul><li><b>Explosive Bosses</b> appear every 3 rounds.</li><li><b>The Rule:</b> you MUST kill them exactly.</li>
+        <li><b>Failure:</b> overkilling a Boss ends the run.</li><li>Regular explosives reset Round Score to 0.</li></ul></div></div>
+    </div>
+    <div class="start-btns">
+      <button class="pbtn grey" onclick="game.startTutorial()">PLAY TUTORIAL</button>
+      <button class="pbtn green" style="font-size:16px;padding:16px 26px" onclick="game.startRun()">NEW RUN</button>
+    </div>
+    <div class="credit">Made by Rohan Inampudi</div>
+  </div>
+
+  <!-- ===== SHOP / CASH OUT ===== -->
+  <div id="shop-screen" class="screen hidden">
+    <div class="win shop-panel" style="position:relative;--bd:7s">
+      <div class="win-title" style="cursor:default"><span>ROUND COMPLETE</span></div>
+      <div class="win-body">
+        <div class="shop-title">CASH OUT</div>
+        <div id="shop-anim-area">
+          <div class="cell"><div class="lbl" style="color:#8fb8ff">ROUND SCORE</div><div id="shop-score">0</div></div>
+          <div class="cell"><div class="lbl" style="color:#ff9aa4">MULT</div><div id="shop-mult">x1.0</div></div>
+          <div class="cell"><div class="lbl" style="color:var(--gold)">TOTAL COINS</div><div class="cr"><img data-spr="coin"><span id="shop-coins">0</span></div><div id="coin-plus-vfx">+0</div></div>
+        </div>
+        <div class="shop-body">
+          <div class="shelf-title">- SUPPLY SHOP -</div>
+          <div id="shop-items-container"></div>
+          <div id="shop-boosters-container"></div>
+        </div>
+        <div id="next-round-warning" class="hidden">WARNING: EXPLOSIVE BOSS APPROACHING</div>
+        <div class="shop-foot"><button class="pbtn green" style="font-size:15px;padding:14px 26px" onclick="game.nextRound()">START NEXT ROUND</button></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== SETTINGS ===== -->
+  <div id="settings-modal" class="screen hidden">
+    <div class="win">
+      <div class="win-title" style="cursor:default"><span>SETTINGS</span><button class="ibtn" onclick="game.toggleSettings()">X</button></div>
+      <div class="win-body" style="padding:18px">
+        <div class="set-row"><div><b>ENABLE HINTS</b><small>Show antiderivative and calculation preview.</small></div>
+          <button id="btn-hints" onclick="game.toggleHints()"><div id="hint-knob"></div></button></div>
+        <button class="pbtn red sm" style="width:100%;justify-content:center" onclick="location.reload()">ABORT RUN</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== GAME OVER ===== -->
+  <div id="game-over-screen" class="screen hidden">
+    <h1>GAME OVER</h1>
+    <div class="win go-panel"><div class="win-body" style="padding:20px">
+      <div id="death-reason">Reason</div>
+      <div class="go-stats"><div><div class="lbl">ROUNDS</div><div id="final-round">0</div></div><div><div class="lbl">COINS</div><div id="final-coins" style="color:var(--gold)">0</div></div></div>
+    </div></div>
+    <button class="pbtn" onclick="location.reload()" style="font-size:15px;padding:16px 28px">TRY AGAIN</button>
+  </div>
+</div>
+
+<script>
         // Init Icons
         lucide.createIcons();
 
@@ -591,7 +495,7 @@
             setTimeout(() => {
                 const el = document.createElement('div');
                 el.className = `particle text-4xl font-bold fixed z-50 drop-shadow-lg ${colorClass}`;
-                el.style.left = `${x}px`;
+                el.style.left = `${x}px`; el.style.zIndex = 300;
                 el.style.top = `${y}px`;
                 el.innerHTML = text;
                 document.body.appendChild(el);
@@ -1038,6 +942,7 @@
                 }
 
                 this.loadData(data);
+                this.announce(isBossRound);
             }
 
             loadData(data) {
@@ -1656,6 +1561,7 @@
 
                 // Check Win
                 if (this.enemyHP <= 0.01) {
+                     banner('CLEARED!', '', 'win');
                      if (this.mode === 'tutorial') {
                         setTimeout(() => this.advanceTutorial(), 1500);
                     } else {
@@ -1926,6 +1832,7 @@
                 const ctx = this.ctx;
 
                 ctx.clearRect(0, 0, w, h);
+                const bgG = ctx.createLinearGradient(0,0,0,h); bgG.addColorStop(0,'#150d2e'); bgG.addColorStop(1,'#07040f'); ctx.fillStyle = bgG; ctx.fillRect(0,0,w,h);
 
                 // Camera Logic
                 const scaleX = (w / 20) * this.pan.zoom; 
@@ -1934,7 +1841,7 @@
                 const originY = h / 2 + this.pan.y;
 
                 // Grid
-                ctx.strokeStyle = "#1e293b";
+                ctx.strokeStyle = "rgba(130,110,220,0.22)";
                 ctx.lineWidth = 1;
 
                 function calculateStep(graphZoom) {
@@ -1957,7 +1864,7 @@
                     if(x < 0 || x > w) continue;
                     ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
                     if (i === 0) continue;
-                    ctx.fillStyle = "#64748b"; ctx.font = "12px monospace"; ctx.fillText(val, x - 4, originY + 20);
+                    ctx.fillStyle = "#9d95d0"; ctx.font = "18px VT323, monospace"; ctx.fillText(val, x - 4, originY + 20);
                 }
                 
                 // Horizontal Lines (Y-Axis)
@@ -1971,7 +1878,7 @@
                     if(y < 0 || y > h) continue;
                     ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
                     if(i === 0) continue;
-                    ctx.fillStyle = "#64748b"; ctx.font = "12px monospace"; ctx.fillText(val, originX - (8 + 6 * val.toString().length), y + 4);
+                    ctx.fillStyle = "#9d95d0"; ctx.font = "18px VT323, monospace"; ctx.fillText(val, originX - (8 + 6 * val.toString().length), y + 4);
                 }
 
                 // Set up color
@@ -1983,7 +1890,7 @@
                 }
 
                 // Draw Axes
-                ctx.strokeStyle = "#94a3b8";
+                ctx.strokeStyle = "#e8dfff";
                 ctx.lineWidth = 2;
                 ctx.beginPath();
                 ctx.moveTo(originX, 0); ctx.lineTo(originX, h); // Y Axis
@@ -1993,7 +1900,7 @@
                 // Draw Function
                 ctx.beginPath();
                 ctx.strokeStyle = lineColor;
-                ctx.lineWidth = 4;
+                ctx.lineWidth = 5; ctx.lineJoin = 'round'; ctx.shadowColor = lineColor; ctx.shadowBlur = 16;
                 
                 let startDraw = false;
                 for(let px = 0; px < w; px+=2) { // Step optimization
@@ -2013,7 +1920,7 @@
                         ctx.lineTo(px, py);
                     }
                 }
-                ctx.stroke();
+                ctx.stroke(); ctx.shadowBlur = 0;
 
                 // Draw Active Area
                 if (this.slotA !== null && this.slotB !== null) {
@@ -2056,6 +1963,327 @@
         }
 
         const game = new Game();
-    </script>
+</script>
+<script>
+/* =====================================================================
+   INTEGREAT! visual layer  (game rules live in the original Game class)
+   ===================================================================== */
+
+// ---------- PIXEL SPRITES (drawn from text maps at load, no image files) ----------
+const PAL = {k:'#120d1e',y:'#ffd23f',Y:'#c4861a',w:'#fff4d6',r:'#ff4c5b',R:'#b5233a',b:'#4aa8ff',B:'#2a6fc4',g:'#3ddc84',G:'#1f9a56',
+  p:'#b36bff',P:'#7a3fd1',o:'#ff8a3d',c:'#7ee8ff',C:'#3fb6d6',e:'#9a93b8',E:'#5d5680',l:'#d9d4ee',n:'#8a5a2b',N:'#5a3a18'};
+function makeSprite(rows, scale = 4) {
+  const W = Math.max(...rows.map(r => r.length));
+  const c = document.createElement('canvas'); c.width = W * scale; c.height = rows.length * scale;
+  const x = c.getContext('2d');
+  rows.forEach((r, j) => [...r].forEach((ch, i) => { if (PAL[ch]) { x.fillStyle = PAL[ch]; x.fillRect(i*scale, j*scale, scale, scale); } }));
+  return c.toDataURL();
+}
+const SPR_DEF = {
+  coin:["...yyyy...","..yywyyY..",".yywyyyyY.",".ywyyYyyY.",".ywyyYyyY.",".ywyyYyyY.",".yyyyYyyY.",".yyyyyyYY.","..yYYYYY..","...YYYY..."],
+  trash:["....ee....","eeeeeeeeee","..........".replace(/\./g,'.'),".lllllllll.",".lEllEllE.",".lEllEllE.",".lEllEllE.",".lEllEllE.",".lllllllll.","..........",].map(r=>r),
+  bulb:["...yyyy...","..yywyyy..",".yywyyyyy.",".ywyyyyyy.",".yyyyyyyy.","..yyyyyy..","...yYYy...","...eEEe...","...eEEe...","....EE...."],
+  snow:["....cc....",".c..cc..c.","..c.cc.c..","...cccc...","cccccccccc","cccccccccc","...cccc...","..c.cc.c..",".c..cc..c.","....cc...."],
+  brain:["..pppppp..",".pppPpppp.","pppPpPpppp","pPpppPpPpp","pppPpppppp","pPpPppPppp",".pppPpppp.","..pppppp..","....PP....","....PP...."],
+  bolt:["......yyy.",".....yyy..","....yyy...","...yyyyyy.","..yyyyyy..",".....yyy..","....yyy...","...yy.....","..yy......",".y........"],
+  crown:["..........","y...yy...y","yy..yy..yy","yyy.yy.yyy","yyyyyyyyyy","yyyyyyyyyy","yrybyrybyr","yyyyyyyyyy","YYYYYYYYYY",".........."],
+  bomb:[".......yy.","......yo..",".....n....","...eeeee..","..eeeeeEe.",".eleeeeeEe",".eleeeeeEe",".eeeeeeEEe","..eeeEEEe.","...eeeee.."],
+  clock:["..eeeeee..",".eewwwwee.","eewwwkwwee","ewwwwkwwwe","ewwwwkkkwe","ewwwwwwwwe","eewwwwwwee",".eewwwwee.","..eeeeee.."],
+  gear:["....ee....",".e.eeee.e.",".eeeeeeee.","..eeEEee..","eeeE..Eeee","eeeE..Eeee","..eeEEee..",".eeeeeeee.",".e.eeee.e.","....ee...."],
+  joker:[".p........p.","pPp..pp..pPp","pPPp.pp.pPPp",".pPPppppPPp.","..pppppppp..",".wwwwwwwwww.",".wkkwwwwkkw.",".wkkwwwwkkw.",".wrwwwwwwrw.",".wwrrrrrrww.","..wwwwwwww..","............"],
+  mascot:["...kkkkkkkk...","..kkkkkkkkkk..","kkkkkkkkkkkkkk","..BBBBBBBBBB..",".bbbbbbbbbbbb.","bbbbbbbbbbbbbb","bbwwwbbbbwwwbb","bbwkwbbbbwkwbb","bbwwwbbbbwwwbb","bbbbbbbbbbbbbb","bbbbkbbbbkbbbb","bbbbbkkkkbbbbb",".bbbbbbbbbbbb.","..BBBBBBBBBB..","...BB....BB..."],
+};
+const SPR = {};
+Object.entries(SPR_DEF).forEach(([k, rows]) => SPR[k] = makeSprite(rows, k === 'mascot' ? 6 : (k === 'joker' ? 6 : 4)));
+function hydrateSprites() { document.querySelectorAll('img[data-spr]').forEach(i => { i.src = SPR[i.dataset.spr]; }); }
+hydrateSprites();
+// outline every sprite with a 1px-ish ink border (cheap pixel-art trick)
+const outline = document.createElement('style');
+outline.textContent = `img[data-spr],.item img,.shopcard>img,.pack img,.jimg,.coinbox img{filter:drop-shadow(2px 0 0 #120d1e) drop-shadow(-2px 0 0 #120d1e) drop-shadow(0 2px 0 #120d1e) drop-shadow(0 -2px 0 #120d1e)}`;
+document.head.appendChild(outline);
+
+// ---------- ANIMATED BACKGROUND (swirling paint shader + floating glyphs) ----------
+const THEMES = {
+  menu:     [[0.90,0.22,0.30],[0.18,0.28,0.62],[0.07,0.05,0.16]],
+  normal:   [[0.22,0.45,0.88],[0.42,0.18,0.62],[0.06,0.05,0.17]],
+  explosive:[[0.92,0.28,0.30],[0.50,0.10,0.24],[0.10,0.03,0.08]],
+  boss:     [[0.98,0.14,0.20],[0.28,0.04,0.12],[0.05,0.01,0.04]],
+  timed:    [[0.98,0.68,0.16],[0.58,0.20,0.32],[0.12,0.05,0.08]],
+  shop:     [[0.22,0.78,0.46],[0.10,0.36,0.52],[0.03,0.10,0.12]],
+  dead:     [[0.52,0.52,0.58],[0.22,0.22,0.30],[0.04,0.04,0.07]],
+};
+const BG = {
+  target: THEMES.menu, cur: THEMES.menu.map(c => [...c]), pulse: 1.0, gl: null, t0: performance.now(),
+  setTheme(name) { const n = THEMES[name] || THEMES.normal; if (this.target !== n) { this.target = n; this.pulse = 1.0; } }, // colour change = swirl whoosh
+  init() {
+    const cv = document.getElementById('bg'); cv.width = 640; cv.height = 400;
+    const gl = cv.getContext('webgl');
+    if (!gl) { document.getElementById('app-scaler').classList.add('nogl'); cv.remove(); return; }
+    const vs = 'attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';
+    const fs = `precision highp float;uniform vec2 res;uniform float time;uniform float ease;uniform vec3 c1,c2,c3;
+    void main(){
+      float pix=2.0;
+      vec2 uv=(floor(gl_FragCoord.xy/pix)*pix-0.5*res)/length(res);
+      float l=length(uv);
+      float amount=0.4;
+      float ang=atan(uv.y,uv.x)+time*0.05+302.2-ease*20.*(amount*l+(1.-amount));
+      vec2 mid=(res/length(res))/2.;
+      uv=vec2(l*cos(ang)+mid.x,l*sin(ang)+mid.y)-mid;
+      uv*=30.;
+      float sp=time*2.;
+      vec2 uv2=vec2(uv.x+uv.y);
+      for(int i=0;i<5;i++){
+        uv2+=sin(max(uv.x,uv.y))+uv;
+        uv+=0.5*vec2(cos(5.1123314+0.353*uv2.y+sp*0.131121),sin(uv2.x-0.113*sp));
+        uv-=1.0*cos(uv.x+uv.y)-1.0*sin(uv.x*0.711-uv.y);
+      }
+      float contrast=1.7;
+      float cm=(0.25*contrast+0.5*amount+1.2);
+      float pr=min(2.,max(0.,length(uv)*0.035*cm));
+      float a1=max(0.,1.-cm*abs(1.-pr));
+      float a2=max(0.,1.-cm*abs(pr));
+      float a3=1.-min(1.,a1+a2);
+      vec3 col=(0.3/contrast)*c1+(1.-0.3/contrast)*(c1*a1+c2*a2+c3*a3);
+      gl_FragColor=vec4(col,1.);
+    }`;
+    const mk = (t, s) => { const sh = gl.createShader(t); gl.shaderSource(sh, s); gl.compileShader(sh); return sh; };
+    const pr = gl.createProgram(); gl.attachShader(pr, mk(gl.VERTEX_SHADER, vs)); gl.attachShader(pr, mk(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(pr);
+    if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) { document.getElementById('app-scaler').classList.add('nogl'); cv.remove(); return; }
+    gl.useProgram(pr);
+    const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1,1,-1,-1,1,1,1]), gl.STATIC_DRAW);
+    const loc = gl.getAttribLocation(pr, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+    this.gl = gl; this.u = n => gl.getUniformLocation(pr, n);
+    this.U = { res: this.u('res'), time: this.u('time'), ease: this.u('ease'), c1: this.u('c1'), c2: this.u('c2'), c3: this.u('c3') };
+    gl.viewport(0, 0, 640, 400);
+  },
+  frame(now) {
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) this.cur[i][j] += (this.target[i][j] - this.cur[i][j]) * 0.04;
+    this.pulse *= 0.965;
+    if (!this.gl) return;
+    const g = this.gl, U = this.U;
+    g.uniform2f(U.res, 640, 400); g.uniform1f(U.time, ((now - this.t0) / 1000) % 600);
+    g.uniform1f(U.ease, 0.5 + this.pulse * 0.9);
+    g.uniform3fv(U.c1, this.cur[0]); g.uniform3fv(U.c2, this.cur[1]); g.uniform3fv(U.c3, this.cur[2]);
+    g.drawArrays(g.TRIANGLE_STRIP, 0, 4);
+  }
+};
+BG.init();
+
+// floating math glyphs drifting over the paint
+const FXC = document.getElementById('fx'); FXC.width = 640; FXC.height = 400;
+const fxx = FXC.getContext('2d');
+const GLYPHS = ['∫','π','Σ','dx','0','1','2','3','4','5','6','7','e','∞','Δ','f','x²'];
+const motes = Array.from({length: 26}, () => ({x: Math.random()*640, y: Math.random()*400, v: .12+Math.random()*.35, g: GLYPHS[Math.random()*GLYPHS.length|0], s: Math.random()<.3?16:8, a: .06+Math.random()*.12, ph: Math.random()*6}));
+function fxFrame(t) {
+  fxx.clearRect(0, 0, 640, 400); fxx.textBaseline = 'top';
+  motes.forEach(m => {
+    m.y -= m.v; m.x += Math.sin(t/1500 + m.ph) * .25;
+    if (m.y < -20) { m.y = 410; m.x = Math.random()*640; }
+    fxx.globalAlpha = m.a; fxx.fillStyle = '#fff4d6'; fxx.font = `${m.s}px "Press Start 2P", monospace`; fxx.fillText(m.g, m.x|0, m.y|0);
+  });
+  fxx.globalAlpha = 1;
+}
+(function loop(t) { BG.frame(t); fxFrame(t); requestAnimationFrame(loop); })(performance.now());
+
+// ---------- FLOATING WINDOWS (drag by title bar) ----------
+let WZ = 12;
+function floatWin(el) {
+  const t = el.querySelector('.win-title'); if (!t) return;
+  t.addEventListener('pointerdown', e => {
+    if (e.target.closest('button')) return;
+    const s = game.getScale(), sx = e.clientX, sy = e.clientY, ox = el.offsetLeft, oy = el.offsetTop;
+    el.classList.add('grabbing'); el.style.zIndex = WZ = Math.min(WZ + 1, 29); t.setPointerCapture(e.pointerId);
+    const mv = ev => {
+      el.style.left = Math.max(-40, Math.min(1280 - el.offsetWidth + 40, ox + (ev.clientX - sx) / s)) + 'px';
+      el.style.top = Math.max(0, Math.min(800 - 40, oy + (ev.clientY - sy) / s)) + 'px';
+    };
+    const up = () => { el.classList.remove('grabbing'); t.removeEventListener('pointermove', mv); t.removeEventListener('pointerup', up); };
+    t.addEventListener('pointermove', mv); t.addEventListener('pointerup', up);
+  });
+}
+['hud', 'enemy-win', 'graph-win', 'console-win', 'items-win'].forEach(id => floatWin(document.getElementById(id)));
+// enemy plate has no title bar: drag by its body instead
+(function () {
+  const el = document.getElementById('enemy-win'); const b = el.querySelector('.win-body'); b.style.cursor = 'grab';
+  b.addEventListener('pointerdown', e => {
+    const s = game.getScale(), sx = e.clientX, sy = e.clientY, ox = el.offsetLeft, oy = el.offsetTop; el.classList.add('grabbing'); b.setPointerCapture(e.pointerId);
+    const mv = ev => { el.style.left = ox + (ev.clientX - sx) / s + 'px'; el.style.top = oy + (ev.clientY - sy) / s + 'px'; };
+    const up = () => { el.classList.remove('grabbing'); b.removeEventListener('pointermove', mv); b.removeEventListener('pointerup', up); };
+    b.addEventListener('pointermove', mv); b.addEventListener('pointerup', up);
+  });
+})();
+
+// ---------- CARD FACES ----------
+const ACC = ['#4aa8ff', '#ff4c5b', '#3ddc84', '#ffb703', '#b36bff', '#ff7bd0', '#22c7e0', '#ff8a3d'];
+function faceHTML(c, opt = {}) {
+  if (c.isJoker && !opt.assigned) return `<div class="face joker"><div class="cn tl">JOKER</div><img class="jimg" src="${SPR.joker}"><div class="cn br">JOKER</div><i class="shine"></i></div>`;
+  const acc = opt.assigned ? '#b36bff' : ACC[c.value % ACC.length];
+  return `<div class="face ${opt.assigned ? 'joker' : ''}" style="--acc:${acc}"><div class="cn tl">${c.value}<s>∫</s></div><div class="num">${c.value}</div><div class="cn br">${c.value}<s>∫</s></div><i class="shine"></i></div>`;
+}
+
+// ---------- BANNERS & CONFETTI ----------
+function banner(title, sub, kind) {
+  const L = document.getElementById('banner-layer'); const el = document.createElement('div'); el.className = 'banner ' + kind;
+  el.innerHTML = `<div class="bt">${[...title].map((c, i) => `<span style="--i:${i}">${c === ' ' ? '&nbsp;' : c}</span>`).join('')}</div><div class="bs">${sub || ''}</div>`;
+  L.appendChild(el); setTimeout(() => el.remove(), kind === 'toast' ? 1400 : 2100);
+}
+function confetti(x, y, colors, n = 36) {
+  for (let i = 0; i < n; i++) {
+    const d = document.createElement('div'); d.className = 'confetti'; d.style.left = x + 'px'; d.style.top = y + 'px';
+    d.style.background = colors[i % colors.length]; document.body.appendChild(d);
+    const a = Math.random() * Math.PI * 2, v = 90 + Math.random() * 260;
+    d.animate([{transform: 'translate(0,0) rotate(0)', opacity: 1}, {transform: `translate(${Math.cos(a)*v}px,${Math.sin(a)*v*.8 + 160}px) rotate(${Math.random()*540}deg)`, opacity: 0}],
+      {duration: 800 + Math.random() * 600, easing: 'cubic-bezier(.1,.7,.4,1)'}).onfinish = () => d.remove();
+  }
+}
+const centerOf = id => { const r = document.getElementById(id).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
+
+// ---------- START SCREEN DRESSING ----------
+document.getElementById('logo').innerHTML = [...'INTEGREAT!'].map((c, i) => `<span style="--i:${i}">${c}</span>`).join('');
+document.getElementById('joker-grid').innerHTML = [0,1,2,3,4,5,6,7,8,9].map(n => `<button onclick="game.selectJokerValue(${n})">${n}</button>`).join('');
+document.getElementById('deco').innerHTML = [[-470,-250,-22,'3'],[480,-240,18,'7'],[-520,40,-12,'0'],[530,60,14,'5']]
+  .map(([x, y, r, v], i) => `<div class="card" style="--x:${x}px;--y:${y}px;--r:${r}deg;bottom:50%;animation-delay:${i*.5}s">${faceHTML({value: +v})}</div>`).join('');
+BG.setTheme('menu');
+
+// ---------- GAME CLASS OVERRIDES (UI only; rules untouched) ----------
+const wrap = (name, fn) => { const o = Game.prototype[name]; Game.prototype[name] = function (...a) { return fn.call(this, o, ...a); }; };
+
+Object.assign(Game.prototype, {
+  renderHand() {
+    const c = document.getElementById('hand-container'), n = this.hand.length;
+    const old = new Map([...c.querySelectorAll('.card:not(.discard)')].map(e => [e.dataset.id, e]));
+    const spread = Math.min(580, n * 60), maxRot = Math.min(16, n * 2.4);
+    const deal = this._deal; this._deal = false;
+    this.hand.forEach((card, i) => {
+      let el = old.get(card.id); old.delete(card.id);
+      if (!el) {
+        el = document.createElement('div'); el.className = 'card'; el.dataset.id = card.id; el.draggable = true;
+        el.addEventListener('dragstart', e => { e.dataTransfer.setData('text/plain', JSON.stringify(el._card)); el.classList.add('dragging'); });
+        el.addEventListener('dragend', () => el.classList.remove('dragging'));
+        c.appendChild(el);
+        const cls = deal ? 'dealing' : 'popin'; el.classList.add(cls); if (deal) el.style.animationDelay = (i * 70) + 'ms';
+        setTimeout(() => { el.classList.remove(cls); el.style.animationDelay = ''; }, 700 + i * 70);
+      }
+      el._card = card;
+      const sig = card.isJoker ? 'J' : card.value;
+      if (el._sig !== sig) { el._sig = sig; el.innerHTML = faceHTML(card); }
+      const t = n > 1 ? i / (n - 1) - 0.5 : 0;
+      el.style.setProperty('--x', (t * spread) + 'px'); el.style.setProperty('--y', (Math.pow(t * 2, 2) * 30) + 'px'); el.style.setProperty('--r', (t * 2 * maxRot) + 'deg');
+      el.style.zIndex = i;
+    });
+    old.forEach(e => { e.classList.add('discard'); setTimeout(() => e.remove(), 420); });
+  },
+
+  renderPowerups() {
+    const c = document.getElementById('powerups-container'); c.innerHTML = '';
+    const defs = [['trash','trash','Trash',() => this.useTrash(),false],['hint','bulb','Hint',() => this.useHint(),this.hintUsedThisLevel],
+      ['freeze','snow','Freeze',() => this.useFreeze(),!this.isTimed || this.freezeActive],['brainpower','brain','Brain',() => this.useBrainpower(),this.brainpowerActive],
+      ['booster','bolt','Boost',() => this.useBooster(),this.boosterActive]];
+    let any = false;
+    defs.forEach(([k, s, label, fn, off]) => {
+      if (this.inventory[k] <= 0) return; any = true;
+      const b = document.createElement('button'); b.className = 'item' + (off ? ' off' : ''); b.onclick = fn; b.title = label;
+      b.innerHTML = `<img src="${SPR[s]}"><em>${label}</em><span class="cnt">${this.inventory[k]}</span>`; c.appendChild(b);
+    });
+    if (!any) c.innerHTML = '<div class="empty">No items yet.<br>Spend coins in the shop!</div>';
+  },
+
+  renderShop() {
+    const items = [['trash','Trash Can','Remove 1 junk card.','trash',2],['hint','Quick Hint','Highlight a perfect pair.','bulb',3],['freeze','Freeze Clock','Stop time for 15s.','snow',4],
+      ['brainpower','Brainpower','Show evaluation for 100s.','brain',5],['booster','Score Boost','Triple score on Perfect Kill.','bolt',6]];
+    document.getElementById('shop-items-container').innerHTML = items.map(([id, n, d, s, cost]) =>
+      `<div class="shopcard ${this.coins < cost ? 'poor' : ''}"><div class="own">x${this.inventory[id] || 0}</div><img src="${SPR[s]}"><b>${n}</b><p>${d}</p>
+       <button class="pbtn gold sm" onclick="game.buyItem('${id}',${cost})"><img src="${SPR.coin}">${cost}</button></div>`).join('');
+    document.getElementById('shop-boosters-container').innerHTML = this.jokerChance < 0.5
+      ? `<div class="pack"><img class="pi" src="${SPR.crown}"><div class="grow"><b>COURT JESTERS PACK</b><p>+5% Joker drop chance. (Current: ${(this.jokerChance * 100).toFixed(0)}%)</p></div>
+         <button class="pbtn gold sm" onclick="game.buyItem('joker_chance',15)"><img src="${SPR.coin}">15</button></div>`
+      : '<div class="soldout">Court Jesters Pack: SOLD OUT</div>';
+  },
+
+  updateSlotUI() {
+    ['a', 'b'].forEach(k => {
+      const card = k === 'a' ? this.slotA : this.slotB, el = document.getElementById('slot-' + k);
+      el.classList.remove('ring-2', 'ring-yellow-400');
+      if (card) { el.classList.add('filled'); el.innerHTML = `<div class="slotface">${faceHTML(card, {assigned: card.isJoker})}</div>`; }
+      else { el.classList.remove('filled'); el.innerHTML = `<span class="ph">${k}</span>`; }
+    });
+    this.updatePreview();
+  },
+
+  toggleGraph() {
+    const w = document.getElementById('graph-win'); w.classList.toggle('collapsed');
+    document.getElementById('graph-collapse').textContent = w.classList.contains('collapsed') ? '▸' : '▾';
+  },
+  toggleHints() { this.hintsEnabled = !this.hintsEnabled; document.getElementById('btn-hints').classList.toggle('on', this.hintsEnabled); this.updatePreview(); },
+
+  // ----- tutorial: mascot + speech bubble that points at what to do -----
+  showTutorialPopup(title, body) {
+    document.querySelectorAll('.tut-glow').forEach(e => e.classList.remove('tut-glow'));
+    const m = document.getElementById('tutorial-modal'); m.classList.remove('hidden');
+    const wrapEl = m.querySelector('.tut-wrap'); wrapEl.style.animation = 'none'; void wrapEl.offsetWidth; wrapEl.style.animation = '';
+    document.getElementById('tutorial-title').innerText = title;
+    document.getElementById('tutorial-body').innerHTML = body;
+    document.getElementById('tutorial-step').innerText = `LESSON ${Math.min(this.tutorialStep, 4)}/4`;
+    const targets = {1: ['#slot-a', '#slot-b'], 2: ['#slot-a', '#slot-b'], 3: ['#shop-anim-area'], 4: ['#explosive-badge']}[this.tutorialStep] || [];
+    targets.forEach(s => { const e = document.querySelector(s); if (e) e.classList.add('tut-glow'); });
+    if (title === 'BOSS BATTLE') { banner('BOSS BLIND', 'EXPLOSIVE · HIT 0 HP EXACTLY', 'boss'); }
+    if (window.MathJax && MathJax.typesetPromise) MathJax.typesetPromise([document.getElementById('tutorial-body')]).catch(() => {});
+  },
+  dismissTutorial() { document.getElementById('tutorial-modal').classList.add('hidden'); document.querySelectorAll('.tut-glow').forEach(e => e.classList.remove('tut-glow')); },
+
+  announce(boss) {
+    if (boss) { banner('BOSS BLIND', this.currentBossTypes.includes('timed') ? 'EXPLOSIVE + TIMED · NO MISTAKES' : 'EXPLOSIVE · HIT 0 HP EXACTLY', 'boss'); this.shakeScreen(14, 500); }
+    else if (this.levelInRound === 1) banner('ROUND ' + this.round, this.levelsPerRound + ' LEVELS' + (this.isExplosive ? ' · EXPLOSIVE FIRST' : ''), 'round');
+    else banner('LEVEL ' + this.levelInRound + '/' + this.levelsPerRound, this.isTimed ? 'TIMED!' : (this.isExplosive ? 'EXPLOSIVE!' : ''), 'toast');
+  },
+});
+
+// theme + deal flags whenever a level loads
+wrap('loadData', function (o, d) {
+  this._deal = true; const r = o.call(this, d);
+  BG.setTheme(this.isBoss ? 'boss' : this.isExplosive ? 'explosive' : this.isTimed ? 'timed' : 'normal'); return r;
+});
+wrap('startRun', function (o) { document.getElementById('start-screen').classList.add('hidden'); return o.call(this); });
+wrap('endRound', function (o) {
+  const r = o.call(this);
+  const shop = document.getElementById('shop-screen');
+  if (!shop.classList.contains('hidden')) { BG.setTheme('shop'); shop.classList.remove('leaving'); setTimeout(() => confetti(...centerOf('shop-anim-area'), ['#3ddc84', '#ffd23f', '#4aa8ff'], 30), 500); }
+  return r;
+});
+wrap('animateRoundEndSequence', async function (o) { await o.call(this); this.renderShop(); });
+wrap('nextRound', function (o) {
+  if (this.mode === 'tutorial') return o.call(this);
+  if (this._leaving) return; this._leaving = true;
+  const shop = document.getElementById('shop-screen'); shop.classList.add('leaving');
+  setTimeout(() => { this._leaving = false; shop.classList.remove('leaving'); o.call(this); }, 450);
+});
+wrap('performIntegration', function (o) {
+  if (!this.slotA || !this.slotB) return o.call(this);
+  const before = this.roundScore, [cx, cy] = centerOf('console-win');
+  const r = o.call(this); const d = this.roundScore - before;
+  const ew = document.getElementById('enemy-win'); ew.classList.remove('hit'); void ew.offsetWidth; ew.classList.add('hit');
+  confetti(cx, cy, d > 0 ? ['#3ddc84', '#ffd23f', '#fff4d6', '#4aa8ff'] : ['#ff4c5b', '#ff8a3d', '#b5233a'], d > 0 ? 40 : 28);
+  BG.pulse = Math.max(BG.pulse, .5); return r;
+});
+wrap('triggerGameOver', function (o, reason) {
+  BG.setTheme('dead'); this.dismissTutorial(); const r = o.call(this, reason); confetti(...centerOf('game-over-screen'), ['#ff4c5b', '#120d1e', '#b5233a'], 50); return r;
+});
+wrap('triggerExplosion', function (o) { confetti(...centerOf('graph-win'), ['#ff4c5b', '#ff8a3d', '#ffd23f', '#fff4d6'], 60); BG.pulse = 1.4; return o.call(this); });
+
+// hand cards tilt toward the cursor
+(function () {
+  const hc = document.getElementById('hand-container');
+  hc.addEventListener('mousemove', e => {
+    const card = e.target.closest('.card'); if (!card) return; const f = card.querySelector('.face'); const r = f.getBoundingClientRect();
+    const nx = (e.clientX - r.left) / r.width - .5, ny = (e.clientY - r.top) / r.height - .5;
+    card.style.setProperty('--ry', (nx * 26) + 'deg'); card.style.setProperty('--rx', (-ny * 26) + 'deg');
+  });
+  hc.addEventListener('mouseout', e => { const card = e.target.closest('.card'); if (card) { card.style.removeProperty('--rx'); card.style.removeProperty('--ry'); } });
+})();
+
+game.renderPowerups();
+
+</script>
 </body>
 </html>
