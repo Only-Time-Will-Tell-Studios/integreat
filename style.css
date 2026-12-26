@@ -4358,3 +4358,209 @@ body.no-juice #cursor img {
 #status-win.touring.compact .multbox {
   height: 52px;
 }
+
+/* ---------- graph: the player's own function ---------- */
+#myf-btn {
+  margin-left: 4px;
+  padding: 5px 7px 8px;
+  font-size: 7px;
+}
+/* the new button stays beside the title; the rest of the header stays on the right */
+#graph-collapse {
+  margin-left: auto;
+}
+#skip-btn:not(.hidden) ~ #graph-collapse {
+  margin-left: 0;
+}
+
+/* ---------- FTOC calculator, expanded ---------- */
+.title-btns {
+  display: flex;
+  gap: 6px;
+}
+#calc-size img {
+  width: 16px;
+  height: 16px;
+}
+#calc-win.big {
+  left: 12px;
+  top: 142px;
+  width: 900px;
+  z-index: 60;
+}
+#calc-win.big .win-title {
+  font-size: 14px;
+}
+#calc-win.big .ibtn {
+  width: 44px;
+  height: 34px;
+  font-size: 14px;
+}
+#calc-win.big #calc-size img {
+  width: 24px;
+  height: 24px;
+}
+#calc-win.big .calc-disp {
+  min-height: 86px;
+}
+#calc-win.big #calc-expr {
+  font-size: 42px;
+}
+#calc-win.big #calc-msg {
+  font-size: 22px;
+  height: 26px;
+}
+#calc-win.big .keys {
+  gap: 8px;
+}
+#calc-win.big .key {
+  height: 68px;
+  font-size: 34px;
+}
+#calc-win.big .key.tr {
+  font-size: 27px;
+}
+#calc-win.big .key.num {
+  font-size: 24px;
+}
+#calc-win.big .key.nav {
+  font-size: 20px;
+}
+#calc-win.big .key.fn {
+  font-size: 17px;
+}
+#calc-win.big .key.ok {
+  font-size: 19px;
+}
+
+/* ---------- card marks ---------- */
+#mark-strip {
+  position: absolute;
+  left: 244px;
+  top: 564px;
+  width: 668px;
+  z-index: 20;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  pointer-events: none;
+}
+#mark-strip > * {
+  pointer-events: auto;
+}
+.markchip {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 4px;
+  background: var(--ink);
+  border: 3px solid var(--pc);
+  border-radius: 5px;
+  font-family: var(--px);
+  font-size: 9px;
+  color: #fff;
+  cursor: pointer;
+}
+.markchip button {
+  font-family: var(--px);
+  font-size: 9px;
+  border: 2px solid var(--edge);
+  border-radius: 3px;
+  background: var(--panel2);
+  color: #fff;
+  padding: 4px 5px;
+  cursor: pointer;
+}
+.markchip button.none {
+  color: #a79fd0;
+}
+.markchip button:hover {
+  border-color: var(--gold);
+}
+.ptag,
+.pairtags b {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 15px;
+  background: var(--pc);
+  color: var(--ink);
+  border: 2px solid var(--ink);
+  border-radius: 3px;
+  font-family: var(--px);
+  font-size: 8px;
+}
+/* down the left edge, the part of a card that stays visible in a crowded hand */
+.pairtags {
+  position: absolute;
+  left: 2px;
+  top: 21px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  pointer-events: none;
+  z-index: 1;
+}
+.mface .pairtags {
+  left: 1px;
+  top: 14px;
+  gap: 0;
+}
+.mface .pairtags b {
+  height: 10px;
+  width: 14px;
+  font-size: 6px;
+  border-width: 1px;
+}
+.card.peek .face {
+  box-shadow:
+    0 0 0 4px var(--pc),
+    0 0 28px var(--pc);
+}
+.card.picking .face {
+  box-shadow:
+    0 0 0 4px #fff,
+    0 0 28px #b36bff;
+}
+
+/* ---------- damage numpad ---------- */
+#numpad-modal .win {
+  width: 340px;
+}
+#numpad-modal .win-body {
+  text-align: center;
+}
+#np-disp {
+  font-family: var(--px);
+  font-size: 24px;
+  color: var(--teal);
+  background: #0c1f1c;
+  border: 3px solid var(--ink);
+  border-radius: 6px;
+  padding: 14px 8px;
+  margin-bottom: 12px;
+  white-space: pre;
+}
+#np-keys {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin-bottom: 12px;
+}
+#np-keys .key {
+  height: 58px;
+}
+#np-keys .key[data-k=' '] {
+  font-family: var(--px);
+  font-style: normal;
+  font-size: 9px;
+}
+.markchip .vals i {
+  font-family: VT323, monospace;
+  font-style: normal;
+  font-size: 19px;
+  line-height: 0;
+  padding: 0 2px;
+  color: #a79fd0;
+}

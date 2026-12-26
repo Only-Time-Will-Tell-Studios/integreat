@@ -183,6 +183,8 @@ const SPR_DEF = {
   flask: ['..llll..', '...ll...', '...ll...', '..l..l..', '.ltttt l.', 'ltttttt l', 'ltwtttt l', 'llllllll'],
   gem: ['..tttt..', '.twwttT.', 'twwttttT', 'tttttTTT', '.ttttTT.', '..ttTT..', '...tT...', '........'],
   skip: ['bb...bb.', 'bbb..bbb', 'bbbb.bbbb', 'bbbbbbbbbb', 'bbbb.bbbb', 'bbb..bbb', 'bb...bb.'],
+  expand: ['wwww..wwww', 'ww......ww', 'w.w....w.w', 'w..w..w..w', '..........', '..........', 'w..w..w..w', 'w.w....w.w', 'ww......ww', 'wwww..wwww'],
+  shrink: ['w..w..w..w', '.w.w..w.w.', '..ww..ww..', 'wwww..wwww', '..........', '..........', 'wwww..wwww', '..ww..ww..', '.w.w..w.w.', 'w..w..w..w'],
   // ---- booster packs ----
   crate: ['nnnnnnnnnn', 'nNnnnnnnNn', 'nnNnnnnNnn', 'nnnNnnNnnn', 'nnnnNNnnnn', 'nnnnNNnnnn', 'nnnNnnNnnn', 'nnNnnnnNnn', 'nNnnnnnnNn', 'nnnnnnnnnn'],
   toolbox: ['...eeee...', '...e..e...', 'rrrrrrrrrr', 'rRrrrrrrRr', 'rrrryyrrrr', 'EEEEyyEEEE', 'rrrrrrrrrr', 'rrrrrrrrrr', 'RRRRRRRRRR'],
@@ -4010,6 +4012,7 @@ const GAME_MODS = {
   heavyJunk: { name: 'Junk Drawer', desc: '+3 junk cards every level.', bad: true },
   glass: { name: 'Glass Mult', desc: 'Overkills also cost 0.5 mult.', bad: true },
   noCalc: { name: 'Dead Batteries', desc: "The FTOC calculator won't turn on.", bad: true },
+  noMarks: { name: 'Blank Slate', desc: "Cards can't be marked as pairs.", bad: true },
   overclock: { name: 'Overclocked', desc: 'Enemy clocks run 1.5x as fast.', bad: true, min: 3 },
   infested: { name: 'Infestation', desc: 'Every enemy has at least one modifier.', bad: true, min: 3 },
   evolved: { name: 'Evolution', desc: 'Every function is one tier harder.', bad: true },
@@ -4076,7 +4079,16 @@ const UPGRADES = [
 const DIFFICULTY = {
   easy: { name: 'Easy', color: '#3ddc84', hints: true, method: true, shift: 0, coins: 1, desc: 'Hints and method labels are on.' },
   normal: { name: 'Normal', color: '#4aa8ff', hints: false, method: true, shift: 0, coins: 1, desc: 'Method labels are on, hints are off.' },
-  hard: { name: 'Hard', color: '#ffb300', hints: false, method: false, shift: 0, coins: 1, desc: 'No hints, no method labels.' },
+  hard: {
+    name: 'Hard',
+    color: '#ffb300',
+    hints: false,
+    method: false,
+    shift: 0,
+    coins: 1,
+    noNotes: true,
+    desc: 'No hints, no method labels. Pairs can be marked, but without damage notes.',
+  },
   master: {
     name: 'Master',
     color: '#ff4c5b',
@@ -4085,7 +4097,8 @@ const DIFFICULTY = {
     shift: 4,
     coins: 1,
     lock: true,
-    desc: 'No help, locked for the whole run. Enemies start much harder.',
+    noMarks: true,
+    desc: 'No help or card marks, locked for the whole run. Enemies start much harder.',
   },
   insane: {
     name: 'Insane',
@@ -4095,7 +4108,8 @@ const DIFFICULTY = {
     shift: 9,
     coins: 0.55,
     lock: true,
-    desc: 'No help, locked for the whole run. Brutal enemies from round 1, and rounds pay about half.',
+    noMarks: true,
+    desc: 'No help or card marks, locked for the whole run. Brutal enemies from round 1, and rounds pay about half.',
   },
 };
 const DIFF_IDS = Object.keys(DIFFICULTY);
@@ -4527,7 +4541,7 @@ const JUICE = {
     }
     x.clearRect(0, 0, V.w, V.h);
     const f = game.fn;
-    if (game.slotA && game.slotB && +game.slotA.value < +game.slotB.value) {
+    if (!game.showMine && game.slotA && game.slotB && +game.slotA.value < +game.slotB.value) {
       if (this.dust.length < 26 && Math.random() < 0.5) {
         const X = +game.slotA.value + Math.random() * (game.slotB.value - game.slotA.value),
           h = f.evaluate(X);
@@ -4587,6 +4601,7 @@ function loadSettings() {
     motion: !calm,
     juice: !calm,
     cursor: true,
+    mobile: false,
     amb: true,
     music: 60,
     sfx: 80,
@@ -4639,6 +4654,7 @@ class Game {
     if (window.visualViewport) visualViewport.addEventListener('resize', () => this.resizeGame());
     if (window.ResizeObserver) new ResizeObserver(() => this.resizeGame()).observe(document.documentElement);
     this.bindInputs();
+    this.bindMarks();
     this.buildCalcKeys();
     this.applySettings();
     this.last = performance.now();
@@ -4691,6 +4707,11 @@ class Game {
     this.slotB = null;
     this.selectedId = null;
     this.hintIds = [];
+    this.marks = [];
+    this.marking = null;
+    this.hoverMark = this.pinMark = null;
+    this.calcBig = false;
+    this.showMine = false;
     this.levels = [];
     this.levelInRound = 1;
     this.levelsPerRound = 1;
@@ -4842,7 +4863,7 @@ class Game {
     );
   }
   closeOverlays() {
-    ['cashout', 'game-over-screen', 'joker-modal', 'trojan-modal', 'rj-zoom', 'settings-modal', 'picker', 'rj-table'].forEach((id) =>
+    ['cashout', 'game-over-screen', 'numpad-modal', 'joker-modal', 'trojan-modal', 'rj-zoom', 'settings-modal', 'picker', 'rj-table'].forEach((id) =>
       $(id).classList.add('hidden'),
     );
     this.audioMood();
@@ -4877,6 +4898,7 @@ class Game {
   }
   selectCard(id) {
     if (this.scene !== 'game' || this.state === 'over') return;
+    if (this.marking) return this.markPick(id);
     this.selectedId = this.selectedId === id ? null : id;
     AU.fx(this.selectedId ? 'select' : 'deselect');
     ['a', 'b'].forEach((k) => $('slot-' + k).classList.toggle('armed', !!this.selectedId));
@@ -4887,6 +4909,10 @@ class Game {
     if (this.scene !== 'game' || this.state === 'over') return;
     const slotEl = $('slot-' + k),
       cur = k === 'a' ? this.slotA : this.slotB;
+    if (this.marking) {
+      if (cur && !cur.isPhantom) this.markPick(cur.id);
+      return;
+    }
     if (this.selectedId) {
       const card = this.cardById(this.selectedId);
       this.selectedId = null;
@@ -4988,7 +5014,7 @@ class Game {
         el.classList.add('filled');
         const cls = c.isPhantom ? 'ph' : c.isJoker ? 'jk' : '',
           mini = c.isPhantom ? 'ℜ' : c.value;
-        el.innerHTML = `<div class="mface ${cls}" style="--acc:${ACC[c.value % ACC.length]}"><div class="c">${mini}</div><div class="n">${c.value}</div><div class="c br">${mini}</div>${c.isJoker ? `<img src="${SPR.joker}">` : ''}</div>`;
+        el.innerHTML = `<div class="mface ${cls}" style="--acc:${ACC[c.value % ACC.length]}"><div class="c">${mini}</div><div class="n">${c.value}</div><div class="c br">${mini}</div>${c.isJoker ? `<img src="${SPR.joker}">` : ''}${this.tagsHTML(c.id)}</div>`;
       } else {
         el.classList.remove('filled');
         el.innerHTML = `<span class="ph">${k}</span>`;
@@ -5012,6 +5038,7 @@ class Game {
             ? 'USING YOUR F(x)'
             : '';
     $('math-feedback').style.opacity = real ? 1 : 0;
+    this.syncMyF();
     this.renderFx();
     $('user-f').innerHTML = this.userF
       ? `F = <span class="math">${astHTML(this.userAST, true)}</span>${real ? ' <span style="color:#7d75a8">(overridden)</span>' : ''}`
@@ -5096,7 +5123,7 @@ class Game {
       if (b) this.calcKey(b.dataset.k);
     });
     window.addEventListener('keydown', (e) => {
-      if ($('calc-win').classList.contains('hidden') || this.scene !== 'game' || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (this.pad || $('calc-win').classList.contains('hidden') || this.scene !== 'game' || e.ctrlKey || e.metaKey || e.altKey) return;
       const k = e.key,
         map = { Backspace: 'DEL', Enter: 'SET', ArrowLeft: 'LEFT', ArrowRight: 'RIGHT' };
       if (k === 'Escape') this.toggleCalc();
@@ -5166,9 +5193,47 @@ class Game {
     if (w.classList.contains('hidden') && this.mod('noCalc'))
       return (AU.fx('deny'), spawnFloatingText('DEAD BATTERIES!', ...centerOf('console-win'), 'text-slate-400'));
     w.classList.toggle('hidden');
-    AU.fx(w.classList.contains('hidden') ? 'close' : 'open');
+    const open = !w.classList.contains('hidden');
+    AU.fx(open ? 'open' : 'close');
+    if (open) this.setCalcBig(this.settings.mobile);
     this.renderCalc();
-    if (!w.classList.contains('hidden')) this.emit('calcOpen');
+    if (open) this.emit('calcOpen');
+    if (this.mode === 'tutorial') TUT.placeBubble();
+  }
+  // the expanded calculator leaves the enemy and the console in view
+  setCalcBig(big) {
+    this.calcBig = !!big;
+    $('calc-win').classList.toggle('big', this.calcBig);
+    const b = $('calc-size');
+    b.firstElementChild.src = SPR[this.calcBig ? 'shrink' : 'expand'];
+    b.dataset.tip = this.calcBig ? 'SHRINK|Back to the small calculator.' : 'EXPAND|A bigger calculator with bigger keys.';
+    b.setAttribute('aria-label', this.calcBig ? 'Shrink the calculator' : 'Expand the calculator');
+    if (this.mode === 'tutorial') TUT.placeBubble();
+  }
+  toggleCalcSize() {
+    this.setCalcBig(!this.calcBig);
+    AU.fx(this.calcBig ? 'open' : 'close');
+  }
+
+  // ------------------------------------------------------------ the player's F(x) on the graph
+  syncMyF() {
+    if (!this.userF) this.showMine = false;
+    const b = $('myf-btn');
+    b.classList.toggle('hidden', !this.userF);
+    b.classList.toggle('teal', !this.showMine);
+    b.classList.toggle('gold', this.showMine);
+    b.textContent = this.showMine ? 'SHOW ENEMY FUNCTION' : 'SHOW MY ANTIDERIVATIVE';
+  }
+  toggleMyF() {
+    if (!this.userF) return;
+    this.showMine = !this.showMine;
+    this.pan = { x: 0, y: 0, zoom: 1 };
+    this.setYScale(1);
+    $('graph-win').classList.remove('collapsed');
+    $('graph-collapse').textContent = '▾';
+    AU.fx('tab');
+    this.syncMyF();
+    this.emit('showMyF');
   }
 
   // ------------------------------------------------------------ loop (all timers use real seconds)
@@ -5604,6 +5669,10 @@ Object.assign(Game.prototype, {
     this.hintIds = [];
     this.selectedId = null;
     this.snapshot = null;
+    this.marks = [];
+    this.marking = null;
+    this.hoverMark = this.pinMark = null;
+    this.closeNumpad();
     ['joker-modal', 'trojan-modal', 'rj-zoom', 'rj-table'].forEach((id) => $(id).classList.add('hidden'));
     this.tempJokerSlot = null;
     this.forms = data.forms || [data.fn];
@@ -5661,6 +5730,7 @@ Object.assign(Game.prototype, {
     const a = parseInt(this.slotA.value),
       b = parseInt(this.slotB.value);
     if (a >= b) return;
+    if (this.mode === 'tutorial' && TUT.cur().noAttack) return AU.fx('deny');
     this.snapshot = {
       enemyHP: this.enemyHP,
       roundScore: this.roundScore,
@@ -6058,6 +6128,7 @@ Object.assign(Game.prototype, {
     this.endBrainpower();
     this.renderFx();
     $('calc-win').classList.add('hidden');
+    this.closeNumpad();
     BG.setTheme('dead');
     FX.pulse(8);
     AU.fx('gameover');
@@ -6136,6 +6207,7 @@ Object.assign(Game.prototype, {
       fail = kind === 'fail';
     this.clearLevelEffects();
     this.endBrainpower();
+    this.closeNumpad();
     const clear = kind === 'main' ? this.clearBonus(this.round) : 0,
       reward = kind === 'opt' ? this.opt.reward : 0,
       gems = kind === 'opt' ? this.opt.gems : 0;
@@ -6296,6 +6368,7 @@ Object.assign(Game.prototype, {
       (m === 'fog' && type === 'boss') ||
       (type === 'boss' && ['infested', 'heavyJunk', 'overkillCoin', 'overkillScore', 'glass', 'snowball'].includes(m)) ||
       (GAME_MODS[m].min || 1) > r ||
+      (m === 'noMarks' && this.diff.noMarks) || // already off: it would be a free reward
       (['doubleMult', 'snowball'].includes(m) && this.wins2(o, 'multTarget')) ||
       (['overkillCoin', 'overkillScore', 'glass'].includes(m) && (this.wins2(o, 'noOverkill') || this.wins2(o, 'perfectAll'))) ||
       (m === 'overclock' && !(type === 'boss' || this.wins2(o, 'noTimeout')));
@@ -6896,6 +6969,7 @@ Object.assign(Game.prototype, {
         if (next === undefined) return no('ALREADY THE HIGHEST!');
         c.value = next;
         c.isJunk = false;
+        this.marks.forEach((m) => m.ids.includes(c.id) && (m.dmg = {}));
         this.hintIds = [];
         this.renderHand();
         return yes(`NUDGED TO ${next}!`, 'text-emerald-400');
@@ -7460,12 +7534,14 @@ Object.assign(Game.prototype, {
       el.style.zIndex = i;
       el.classList.toggle('selected', card.id === this.selectedId);
       el.classList.toggle('hinted', this.hintIds.includes(card.id));
+      this.paintMarks(el, card.id);
     });
     old.forEach((e, id) => {
       if (id === placed || e.classList.contains('flying')) return e.remove();
       e.classList.add('discard');
       setTimeout(() => e.remove(), 420);
     });
+    this.renderMarks();
   },
 
   // ---------- items + equipped jokers ----------
@@ -7733,7 +7809,7 @@ Object.assign(Game.prototype, {
               .join(' ')
           : 'None'
       }
-      ${boss ? '<span class="mod">Overkill it, or run out its clock, and the run ends.</span>' : ''}`;
+      ${boss ? `<span class="mod">Overkill it${mods.timed ? ', or run out its clock,' : ''} and the run ends.</span>` : ''}`;
   },
   renderRounds() {
     if (!this.plan) this.plan = this.planNext();
@@ -7977,7 +8053,7 @@ Object.assign(Game.prototype, {
       }).join('')}</div>
         <small>${D ? D.desc : 'Custom: hints on, method labels off.'}${this.inRun() && this.mode !== 'tutorial' ? (lock ? ' Finish or abort the run to change it.' : ' Master and Insane can only be chosen from the main menu.') : ''}</small></div>
       <div class="set-cols"><div>${row(['hints', 'Enable hints', 'Show F(x) and the evaluation preview.'], lock)}${row(['method', 'Method label', 'Name the integration method.'], lock)}
-        ${slide('music', 'Music volume')}${slide('sfx', 'Sound volume')}${row(['amb', 'Paint ambience', 'The swirling background makes a soft wash.'])}${row(['cursor', 'Pixel cursor', 'Off uses your system cursor.'])}
+        ${slide('music', 'Music volume')}${slide('sfx', 'Sound volume')}${row(['amb', 'Paint ambience', 'The swirling background makes a soft wash.'])}${row(['cursor', 'Pixel cursor', 'Off uses your system cursor.'])}${row(['mobile', 'Mobile mode', 'The FTOC calculator opens expanded.'])}
         <div class="set-row"><div><b>FULLSCREEN</b><small>${canFull ? 'Fill the whole display.' : 'Your browser does not allow it here.'}</small></div><button class="pbtn sm ${full ? 'red' : 'teal'}" id="fs-btn" ${canFull ? '' : 'disabled'} onclick="game.toggleFullscreen()">${full ? 'EXIT' : 'ENTER'}</button></div></div>
       <div>${[
         ['juice', 'Extra juice', 'Fire, embers, sparks and idle movement.'],
@@ -8004,6 +8080,7 @@ Object.assign(Game.prototype, {
       help = k === 'hints' || k === 'method';
     if (help && (DIFFICULTY[S.difficulty] || {}).lock) return AU.fx('deny');
     S[k] = !S[k];
+    if (k === 'mobile') this.setCalcBig(S[k]);
     if (help) S.difficulty = presetOf(S);
     AU.fx(S[k] ? 'toggleOn' : 'toggleOff');
     this.saveSettings();
@@ -8048,6 +8125,31 @@ Object.assign(Game.prototype, {
     this.applyVolume();
     this.hintsEnabled = s.hints;
     this.updatePreview();
+    // a change of difficulty can switch card marks on or off mid-level
+    if (this.scene === 'game') {
+      if (!this.canMark) this.marking = null;
+      if (!this.canNote) this.closeNumpad();
+      this.renderHand();
+      this.updateSlotUI();
+    }
+  },
+
+  // the same window on x, with y refitted to the player's function, which may dip below zero
+  userView() {
+    const d = this.fn.dom,
+      lo = d[0],
+      hi = d[d.length - 1];
+    let mn = 0,
+      mx = 0;
+    for (let k = 0; k <= 80; k++) {
+      const y = this.userF(lo + ((hi - lo) * k) / 80);
+      if (isFinite(y)) {
+        mn = Math.min(mn, y);
+        mx = Math.max(mx, y);
+      }
+    }
+    const span = mx - mn || 1;
+    return { x0: this.view.x0, x1: this.view.x1, y0: mn - 0.2 * span, y1: mx + 0.18 * span };
   },
 
   // ---------- graph: auto-fits the enemy, redraws only when something changed ----------
@@ -8081,13 +8183,15 @@ Object.assign(Game.prototype, {
       this.emods.join(),
       this.sealed,
       !!this.opt,
+      this.showMine && this.userSrc,
     ].join('|');
     if (key === this._gkey) return;
     this._gkey = key;
     cv.width = w;
     cv.height = h;
     const ctx = this.ctx,
-      V = this.view,
+      mine = this.showMine && !!this.userF,
+      V = mine ? this.userView() : this.view,
       z = this.pan.zoom,
       f = this.fn;
     const bg = ctx.createLinearGradient(0, 0, 0, h);
@@ -8131,8 +8235,12 @@ Object.assign(Game.prototype, {
       ctx.stroke();
       if (Math.abs(v) > ys / 2) ctx.fillText(fmt(v), Math.max(58, ox - (8 + 7 * fmt(v).length)), y + 5);
     }
-    const act = this.sealed ? [] : this.emods,
-      cols = act.length ? act.map((m) => ENEMY_MODS[m].color) : [this.sealed ? '#f0c8ff' : this.opt ? '#2ee6c0' : '#38bdf8'];
+    const act = this.sealed || mine ? [] : this.emods,
+      cols = mine
+        ? ['#2ee6c0']
+        : act.length
+          ? act.map((m) => ENEMY_MODS[m].color)
+          : [this.sealed ? '#f0c8ff' : this.opt ? '#2ee6c0' : '#38bdf8'];
     this._gv = { w, h, sx, sy, ox, oy, col: cols[0] };
     let line = cols[0];
     if (cols.length > 1) {
@@ -8147,7 +8255,7 @@ Object.assign(Game.prototype, {
     ctx.moveTo(0, oy);
     ctx.lineTo(w, oy);
     ctx.stroke();
-    const Y = (x) => oy - f.evaluate(x) * sy;
+    const Y = (x) => oy - (mine ? this.userF(x) : f.evaluate(x)) * sy;
     ctx.beginPath();
     ctx.strokeStyle = line;
     ctx.lineWidth = 5;
@@ -8167,7 +8275,8 @@ Object.assign(Game.prototype, {
     }
     ctx.stroke();
     ctx.shadowBlur = 0;
-    if (this.slotA && this.slotB) {
+    // area under the curve only means damage on the enemy's own function
+    if (!mine && this.slotA && this.slotB) {
       const a = parseInt(this.slotA.value),
         b = parseInt(this.slotB.value);
       if (a < b) {
@@ -8208,6 +8317,235 @@ Object.assign(Game.prototype, {
         ctx.lineWidth = 2;
         ctx.strokeRect(x - 3, oy - 3, 7, 7);
       });
+  },
+});
+
+/* =====================================================================
+   CARD MARKS  ·  the player's own notes: which cards go together, and what the pair deals
+   A card can be in several pairs, so every pair has a letter and a colour and cards stack their tags.
+   Pairs hold card ids and are only shown while both cards are held, so Rewind brings them back.
+   Damage notes are kept per form, because a Transformer's F(x) changes. Nothing is ever filled in for the player.
+   ===================================================================== */
+const MARK_COLORS = ['#ffd23f', '#4aa8ff', '#ff7bd0', '#3ddc84', '#ff8a3d', '#b36bff'];
+const MARK_LETTERS = 'ABCDEF';
+Object.defineProperty(Game.prototype, 'canMark', {
+  get() {
+    return !this.diff.noMarks && !this.mod('noMarks');
+  },
+});
+Object.defineProperty(Game.prototype, 'canNote', {
+  get() {
+    return this.canMark && !this.diff.noNotes;
+  },
+});
+Object.assign(Game.prototype, {
+  liveMarks() {
+    if (!this.canMark) return [];
+    const held = new Set(this.allCards().map((c) => c.id));
+    return this.marks.filter((m) => m.ids.every((id) => held.has(id))).sort((x, y) => x.k - y.k);
+  },
+  tagsHTML(id) {
+    const mine = this.liveMarks().filter((m) => m.ids.includes(id));
+    return mine.length
+      ? `<span class="pairtags">${mine.map((m) => `<b style="--pc:${MARK_COLORS[m.k]}">${MARK_LETTERS[m.k]}</b>`).join('')}</span>`
+      : '';
+  },
+  // tags and highlights on one card in the hand
+  paintMarks(el, id) {
+    const face = el.firstElementChild,
+      tags = this.tagsHTML(id);
+    if ((face._tags || '') !== tags) {
+      face._tags = tags;
+      const old = face.querySelector('.pairtags');
+      if (old) old.remove();
+      face.insertAdjacentHTML('beforeend', tags);
+    }
+    const k = this.hoverMark ?? this.pinMark,
+      peek = this.liveMarks().find((m) => m.k === k && m.ids.includes(id));
+    el.classList.toggle('peek', !!peek);
+    if (peek) el.style.setProperty('--pc', MARK_COLORS[k]);
+    el.classList.toggle('picking', !!(this.marking && this.marking.first === id));
+  },
+  renderMarks() {
+    const strip = $('mark-strip');
+    strip.classList.toggle('hidden', !this.canMark || !this.fn);
+    if (!this.canMark) this.marking = null;
+    const all = this.allCards(),
+      real = this.slotA && this.slotB && !this.slotA.isPhantom && !this.slotB.isPhantom,
+      bounds = real && !this.marks.some((m) => m.ids.includes(this.slotA.id) && m.ids.includes(this.slotB.id));
+    const label = this.marking
+      ? `${this.marking.first ? 'PICK 1 MORE' : 'PICK 2 CARDS'} · CANCEL`
+      : bounds
+        ? 'MARK BOUNDS'
+        : 'MARK PAIR';
+    const chips = this.liveMarks().map((m) => {
+      const [x, y] = m.ids
+        .map((id) => all.find((c) => c.id === id))
+        .map((c) => (c.isJoker ? 'J' : c.value))
+        .sort((p, q) => (p === 'J' ? 1 : q === 'J' ? -1 : p - q));
+      const d = m.dmg[this.formIdx];
+      return `<span class="markchip" data-k="${m.k}" style="--pc:${MARK_COLORS[m.k]}"><b class="ptag">${MARK_LETTERS[m.k]}</b><span class="vals">${x}<i>→</i>${y}</span>${
+        this.canNote
+          ? `<button class="dmg ${d ? '' : 'none'}" data-act="dmg" data-tip="DAMAGE NOTE|Write down what you think this pair deals.">${d ? d + ' DMG' : '+ DMG'}</button>`
+          : ''
+      }<button class="x" data-act="x" aria-label="Remove pair ${MARK_LETTERS[m.k]}">×</button></span>`;
+    });
+    const html = `<button class="pbtn sm ${this.marking ? 'red' : 'purple'}" id="mark-btn" data-tip="MARK PAIR|Tag two cards so you remember they go together. It marks the two in the bounds, or lets you pick two.">${label}</button>${chips.join('')}`;
+    if (strip._html !== html) {
+      strip._html = html;
+      strip.innerHTML = html;
+    }
+  },
+  bindMarks() {
+    const strip = $('mark-strip');
+    strip.addEventListener('click', (e) => {
+      if (this.scene !== 'game' || this.state === 'over') return;
+      if (e.target.closest('#mark-btn')) return this.markButton();
+      const chip = e.target.closest('.markchip');
+      if (!chip) return;
+      const k = +chip.dataset.k,
+        act = e.target.closest('button')?.dataset.act;
+      if (act === 'dmg') return this.openNumpad(k);
+      if (act === 'x') {
+        this.marks = this.marks.filter((m) => m.k !== k);
+        this.hoverMark = this.pinMark = null;
+        AU.fx('back');
+      } else this.pinMark = this.pinMark === k ? null : k;
+      this.repaintMarks();
+    });
+    // pointing at a chip lights up its two cards
+    strip.addEventListener('pointerover', (e) => {
+      const chip = e.pointerType === 'mouse' && e.target.closest('.markchip'),
+        k = chip ? +chip.dataset.k : null;
+      if (k === this.hoverMark) return;
+      this.hoverMark = k;
+      this.repaintHand();
+    });
+    strip.addEventListener('pointerleave', () => {
+      this.hoverMark = null;
+      this.repaintHand();
+    });
+    window.addEventListener('keydown', (e) => {
+      if (this.pad) {
+        const map = { Backspace: 'DEL', Enter: 'OK', Escape: 'CANCEL', Delete: 'CLR' },
+          k = map[e.key] || (/^[0-9./ ]$/.test(e.key) ? e.key : null);
+        if (!k) return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        this.padKey(k);
+      } else if (e.key === 'Escape' && this.marking) {
+        this.marking = null;
+        this.repaintMarks();
+      }
+    });
+    $('np-keys').innerHTML = ['7', '8', '9', 'DEL', '4', '5', '6', '/', '1', '2', '3', ' ', 'CLR', '0', '.', 'OK']
+      .map(
+        (k) =>
+          `<button class="key ${k === 'OK' ? 'ok' : k === 'DEL' || k === 'CLR' ? 'fn' : k === '/' || k === ' ' ? 'op' : 'num'}" data-k="${k}">${k === ' ' ? 'SPACE' : k}</button>`,
+      )
+      .join('');
+    $('np-keys').addEventListener('click', (e) => {
+      const b = e.target.closest('.key');
+      if (b) this.padKey(b.dataset.k);
+    });
+  },
+  // cards only: rebuilding the strip under the pointer would make it flicker
+  repaintHand() {
+    $('hand-container')
+      .querySelectorAll('.card:not(.discard)')
+      .forEach((el) => this.paintMarks(el, el.dataset.id));
+  },
+  repaintMarks() {
+    this.renderHand();
+    this.updateSlotUI();
+  },
+  markButton() {
+    if (!this.canMark) return;
+    if (this.marking) {
+      this.marking = null;
+      AU.fx('deselect');
+      return this.repaintMarks();
+    }
+    const { slotA: a, slotB: b } = this,
+      real = (c) => c && !c.isPhantom;
+    if (real(a) && real(b) && !this.marks.some((m) => m.ids.includes(a.id) && m.ids.includes(b.id))) {
+      this.addMark(a.id, b.id);
+    } else {
+      // start from the card the player already has in mind, if there is exactly one
+      const one = this.selectedId || (real(a) !== real(b) ? (real(a) ? a : b).id : null);
+      this.marking = { first: one };
+      AU.fx('select');
+    }
+    this.selectedId = null;
+    ['a', 'b'].forEach((k) => $('slot-' + k).classList.remove('armed'));
+    this.repaintMarks();
+  },
+  markPick(id) {
+    const M = this.marking;
+    if (!M.first) M.first = id;
+    else if (M.first === id) M.first = null;
+    else {
+      this.marking = null;
+      this.addMark(M.first, id);
+    }
+    AU.fx('select');
+    this.repaintMarks();
+  },
+  addMark(x, y) {
+    const all = this.allCards(),
+      [c, d] = [x, y].map((id) => all.find((q) => q.id === id)),
+      no = (msg) => (AU.fx('deny'), spawnFloatingText(msg, ...centerOf('mark-strip'), 'text-slate-400'));
+    if (!c || !d) return;
+    if (!c.isJoker && !d.isJoker && c.value === d.value) return no('SAME VALUE: ZERO WIDTH!');
+    const live = this.liveMarks();
+    if (live.some((m) => m.ids.includes(x) && m.ids.includes(y))) return no('ALREADY MARKED!');
+    const k = [...MARK_LETTERS].findIndex((_, i) => !live.some((m) => m.k === i));
+    if (k < 0) return no(`${MARK_LETTERS.length} PAIRS IS THE LIMIT!`);
+    this.marks = [...this.marks.filter((m) => m.k !== k), { k, ids: [x, y], dmg: {} }];
+    AU.fx('equip');
+    this.emit('marked');
+  },
+
+  // ---------- the damage numpad ----------
+  openNumpad(k) {
+    const m = this.marks.find((q) => q.k === k);
+    if (!m || !this.canNote) return;
+    this.pad = { m, s: m.dmg[this.formIdx] || '' };
+    $('np-title').innerText = `PAIR ${MARK_LETTERS[k]} DAMAGE`;
+    $('numpad-modal').classList.remove('hidden');
+    this.hideTip();
+    AU.fx('open');
+    this.renderNumpad();
+  },
+  renderNumpad() {
+    $('np-disp').textContent = this.pad.s || '?';
+  },
+  padKey(k) {
+    const P = this.pad;
+    if (!P) return;
+    if (k === 'OK') {
+      const v = P.s.trim();
+      if (v) P.m.dmg[this.formIdx] = v;
+      else delete P.m.dmg[this.formIdx];
+      this.closeNumpad();
+      AU.fx('calcSet');
+      this.renderMarks();
+      if (v) this.emit('noted');
+      return;
+    }
+    if (k === 'CANCEL') {
+      this.closeNumpad();
+      return AU.fx('close');
+    }
+    if (k === 'CLR') P.s = '';
+    else if (k === 'DEL') P.s = P.s.slice(0, -1);
+    else if (P.s.length < 8) P.s += k;
+    AU.fx(k === 'CLR' || k === 'DEL' ? 'back' : 'key', k.charCodeAt(0));
+    this.renderNumpad();
+  },
+  closeNumpad() {
+    this.pad = null;
+    $('numpad-modal').classList.add('hidden');
   },
 });
 
@@ -8859,6 +9197,7 @@ const TUT_LEVELS = {
     return L;
   },
   l3: () => TL('2x+1', 'x^2+x', 16, [1, 3, 0, 2, 5]),
+  marks: () => TL('2x', 'x^2', 20, [1, 3, 2, 4, 0]),
   trig: () => TL('4+pi*cos(pi x/2)', '4x+2sin(pi x/2)', 10, [0, 3, 1, 2, 5], { tier: 4, tech: 'Trig' }),
   l4: () => TL('3x^2', 'x^3', 34, [1, 2, 4, 0, 3, 1], { mods: ['timed'], timer: 150, junk: [2, 5], tier: 2 }),
   l5: () => TL('x+1', '1/2*x^2+x', 6, [1, 3, 0, 4], { mods: ['explosive'] }),
@@ -8979,12 +9318,64 @@ const TUT = {
       },
     },
     {
+      pos: { x: 250, y: 250 },
+      setup: () => {
+        if (game.calcBig) game.setCalcBig(false);
+      },
+      target: ['#myf-btn'],
+      title: 'See your F(x)',
+      body: 'Once you have set a function, the graph can draw it. Press <b>SHOW MY ANTIDERIVATIVE</b>; press it again to get the enemy back. No area lights up on yours, because damage is only the area under the <b>enemy\'s</b> function.',
+      wait: (e) => e === 'showMyF',
+      waitText: 'SHOW YOUR ANTIDERIVATIVE',
+      skip: () => game.toggleMyF(),
+    },
+    {
       pos: CALC,
       target: ['#calculation-preview'],
       title: 'Use it',
-      body: 'Now the preview uses <b>your</b> F(x). It clears itself for every new enemy. This enemy has 16 HP and needs <b>two attacks</b>. Find the two pairs that add up to 16. (Hints in Options and the Brainpower item show the true F(x) and override yours.)',
+      body: 'The preview uses <b>your</b> F(x) too. It clears itself for every new enemy. This enemy has 16 HP and needs <b>two attacks</b>. Find the two pairs that add up to 16. (Hints in Options and the Brainpower item show the true F(x) and override yours.)',
       wait: (e) => e === 'levelDone',
       waitText: 'DEAL EXACTLY 16',
+    },
+    {
+      pos: TOP,
+      level: 'marks',
+      noAttack: true,
+      setup: () => $('calc-win').classList.add('hidden'),
+      target: ['#mark-btn'],
+      title: 'Mark your pairs',
+      ribbon: 'Tutorial: card marks',
+      body: 'Testing other pairs means taking cards out of the bounds, and it is easy to forget a good one. Put <b>1</b> and <b>3</b> in the bounds and press <b>MARK BOUNDS</b>, or press <b>MARK PAIR</b> and click the two cards. Each pair gets a letter and a colour, and a card in several pairs shows <b>every</b> letter.',
+      wait: (e) => e === 'marked',
+      waitText: 'MARK A PAIR',
+      skip: () => {
+        TUT.place(1, 3);
+        game.markButton();
+      },
+    },
+    {
+      pos: { x: 130, y: 170 },
+      noAttack: true,
+      target: ['.markchip .dmg'],
+      title: 'Damage notes',
+      body: 'On <b>Normal</b> and easier you can note what a pair deals, so you do not have to remember it. <span class="math">F(x) = x²</span>, so 1 to 3 deals 9 − 1 = <b>8</b>. Press <b>+ DMG</b> on the pair, type your number and press <b>OK</b>. The game never fills it in for you.',
+      wait: (e) => e === 'noted',
+      waitText: 'WRITE DOWN THE DAMAGE',
+      skip: () => {
+        const m = game.liveMarks()[0];
+        if (!m) return;
+        game.openNumpad(m.k);
+        game.pad.s = '8';
+        game.padKey('OK');
+      },
+    },
+    {
+      pos: TOP,
+      target: ['#mark-strip'],
+      title: 'Marks stay put',
+      body: 'Marks survive taking cards out of the bounds. Point at (or tap) a pair to light up its cards, and press <b>×</b> to remove it. <b>Hard</b> allows marks but no damage notes, <b>Master</b> and <b>Insane</b> allow neither, and the <b>Blank Slate</b> game modifier turns them off for an optional round. Now deal exactly <b>20</b>.',
+      wait: (e) => e === 'levelDone',
+      waitText: 'DEAL EXACTLY 20',
     },
     {
       pos: CALC,
@@ -9161,7 +9552,7 @@ const TUT = {
       pos: HUBL,
       target: ['#hub-rounds .blind.opt'],
       title: 'Optional rounds',
-      body: 'Teal blinds are <b>optional rounds</b>: hard levels with <b>win conditions</b> (never overkill, one attack per enemy, catch every thief...) and <b>game modifiers</b> like Fog or Dead Batteries. Fail and you just come back here: <b>the run goes on</b>.',
+      body: 'Teal blinds are <b>optional rounds</b>: hard levels with <b>win conditions</b> (never overkill, one attack per enemy, catch every thief...) and <b>game modifiers</b> like Fog, Dead Batteries or Blank Slate. Fail and you just come back here: <b>the run goes on</b>.',
     },
     {
       pos: HUBL,
@@ -9209,7 +9600,7 @@ const TUT = {
       body: () =>
         `Pick a preset in <b>Options</b>:<br>${DIFF_IDS.map((id) => {
           const d = DIFFICULTY[id];
-          return `<span style="display:block;margin-top:5px"><b style="background:${d.color};border:2px solid #120d1e;padding:0 5px">${d.name}</b> ${{ easy: 'hints and method labels', normal: 'method labels only', hard: 'no help at all', master: 'no help, tougher enemies', insane: 'brutal, and pays half' }[id]}</span>`;
+          return `<span style="display:block;margin-top:5px"><b style="background:${d.color};border:2px solid #120d1e;padding:0 5px">${d.name}</b> ${{ easy: 'hints and method labels', normal: 'method labels only', hard: 'no help, no damage notes', master: 'no help or marks, tougher enemies', insane: 'brutal, no marks, pays half' }[id]}</span>`;
         }).join(
           '',
         )}<span style="display:block;margin-top:7px">Master and Insane are chosen from the main menu and <b>stay locked</b> until the run ends.</span>`,
@@ -9222,7 +9613,7 @@ const TUT = {
     {
       pos: { x: 480, y: 250 },
       title: "You're ready!",
-      body: "That's everything: perfect pairs, Jokers, overkills, the calculator, items, enemy modifiers, bosses, Riemann's Jokers, skips, blinds, optional rounds, the shop and Infinity Mode. Good luck, and may your bounds be true.",
+      body: "That's everything: perfect pairs, Jokers, overkills, the calculator, card marks, items, enemy modifiers, bosses, Riemann's Jokers, skips, blinds, optional rounds, the shop and Infinity Mode. Good luck, and may your bounds be true.",
     },
   ],
   // timers wait while Riemann is explaining something (and while he is still talking)
@@ -9273,8 +9664,6 @@ const TUT = {
     }
     const b = $('tutorial-bubble');
     b.classList.remove('hidden');
-    b.style.left = s.pos.x + 'px';
-    b.style.top = s.pos.y + 'px';
     const w = $('tut-wrap');
     w.style.animation = 'none';
     void w.offsetWidth;
@@ -9287,8 +9676,18 @@ const TUT = {
     $('tut-next').classList.toggle('hidden', !!s.wait);
     $('tut-skipstep').classList.toggle('hidden', !s.wait);
     $('tut-next').innerText = i === this.steps.length - 1 ? 'FINISH' : 'NEXT';
+    this.placeBubble();
     setTimeout(() => this.point(), 450);
     if (s.wait && s.wait('check')) setTimeout(() => this.advance(), 300);
+  },
+  // the expanded calculator fills the left of the screen, so Riemann moves over below the evaluation
+  placeBubble() {
+    if (!this.active) return;
+    const b = $('tutorial-bubble'),
+      big = game.calcBig && !$('calc-win').classList.contains('hidden'),
+      p = this.cur().pos;
+    b.style.left = (big ? 932 : p.x) + 'px';
+    b.style.top = (big ? Math.min(430, 796 - b.offsetHeight) : p.y) + 'px';
   },
   point() {
     const s = this.cur(),

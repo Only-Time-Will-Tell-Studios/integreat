@@ -165,6 +165,7 @@
           <div id="graph-win" class="win sc-game">
             <div class="win-title">
               <span>GRAPH</span
+              ><button class="pbtn sm teal hidden" id="myf-btn" onclick="game.toggleMyF()">SHOW MY ANTIDERIVATIVE</button
               ><button class="pbtn sm teal hidden" id="skip-btn" onclick="game.useSkip()">
                 <img data-spr="skip" />SKIP LEVEL <span id="skip-count"></span></button
               ><button
@@ -238,7 +239,13 @@
           </div>
 
           <div id="calc-win" class="win hidden sc-game" style="--bd: 0s; animation-name: calcin">
-            <div class="win-title"><span>FTOC CALCULATOR</span><button class="ibtn" onclick="game.toggleCalc()">X</button></div>
+            <div class="win-title">
+              <span>FTOC CALCULATOR</span
+              ><span class="title-btns"
+                ><button class="ibtn" id="calc-size" onclick="game.toggleCalcSize()" data-tip="EXPAND|A bigger calculator with bigger keys." aria-label="Expand the calculator"><img data-spr="expand" /></button
+                ><button class="ibtn" onclick="game.toggleCalc()" aria-label="Close the calculator">X</button></span
+              >
+            </div>
             <div class="win-body">
               <div class="calc-disp">
                 <div class="pre">YOUR ANTIDERIVATIVE</div>
@@ -249,6 +256,7 @@
             </div>
           </div>
 
+          <div id="mark-strip" class="sc-game hidden"></div>
           <div id="domain-fx" class="sc-game"></div>
           <div id="hand-layer" class="sc-game"><div id="hand-container" class="hand"></div></div>
 
@@ -294,6 +302,16 @@
               <div class="win-body" style="padding: 16px">
                 <div class="jgrid" id="joker-grid"></div>
                 <button class="linkbtn" onclick="game.cancelJoker()">CANCEL</button>
+              </div>
+            </div>
+          </div>
+          <div id="numpad-modal" class="screen modal hidden">
+            <div class="win">
+              <div class="win-title"><span id="np-title">DAMAGE</span></div>
+              <div class="win-body" style="padding: 16px">
+                <div id="np-disp"></div>
+                <div id="np-keys"></div>
+                <button class="linkbtn" onclick="game.padKey('CANCEL')">CANCEL</button>
               </div>
             </div>
           </div>
@@ -381,6 +399,7 @@
         </div>
       </div>
     </div>
+    <script src="sprite-generator.js"></script>
     <script src="game.js"></script>
   </body>
 </html>
