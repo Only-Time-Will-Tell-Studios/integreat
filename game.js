@@ -466,7 +466,7 @@ const BG = {
   step: 0, // least ms between redraws; 0 = every frame
   setQuality(level) {
     this.size = level === 'low' ? [160, 100] : [320, 200];
-    this.step = level === 'low' || level === 'medium' ? 30 : 0; // 30 fps, with room for timer jitter
+    this.step = level === 'max' ? 0 : 30; // 30 fps, with room for timer jitter
     this.resize();
   },
   resize() {
@@ -4615,27 +4615,32 @@ const SETTINGS_KEY = 'integreat_settings';
 
 // ---------- graphics presets: the screen-effect switches, set together ----------
 const GFX_KEYS = ['curve', 'glow', 'vig', 'flicker', 'jitter', 'motion', 'juice'];
-const gfxSet = (off) => Object.fromEntries(GFX_KEYS.map((k) => [k, !off.includes(k)]));
+const gfxSet = (off, bg) => ({ ...Object.fromEntries(GFX_KEYS.map((k) => [k, !off.includes(k)])), bg });
+// the painted background: coarse at 30 fps, full detail at 30 fps, or full detail at every frame
+const BG_LEVELS = { low: 'LOW', half: '30 FPS', max: 'MAX' };
 const GFX = {
-  low: { name: 'Low', desc: 'For the smoothest play: no screen effects or idle animation, and a coarser background at 30 fps.', set: gfxSet(['curve', 'glow', 'flicker', 'jitter', 'motion', 'juice']) },
-  medium: { name: 'Medium', desc: 'Everything but the convex screen and bloom. Background at 30 fps.', set: gfxSet(['curve', 'glow']) },
-  high: { name: 'High', desc: 'Everything but the convex screen.', set: gfxSet(['curve']) },
-  ultra: { name: 'Ultra', desc: 'Everything on.', set: gfxSet([]) },
-  custom: { name: 'Custom', desc: 'Your own mix of the screen effects below.' },
+  low: { name: 'Low', desc: 'For the smoothest play: no screen effects or idle animation, and a coarser background at 30 fps.', set: gfxSet(['curve', 'glow', 'flicker', 'jitter', 'motion', 'juice'], 'low') },
+  medium: { name: 'Medium', desc: 'Everything but the convex screen and bloom. Background at 30 fps.', set: gfxSet(['curve', 'glow'], 'half') },
+  high: { name: 'High', desc: 'Everything but the convex screen.', set: gfxSet(['curve'], 'max') },
+  ultra: { name: 'Ultra', desc: 'Everything on.', set: gfxSet([], 'max') },
+  custom: { name: 'Custom', desc: 'Your own mix of the background and screen effects below.' },
 };
 // the Custom mix is kept in a cookie (and in local storage, for places where cookies are off)
 const GFX_COOKIE = 'integreat_gfx';
 function loadCustomGfx() {
   let s = '';
-  const m = document.cookie.match(new RegExp('(?:^|; )' + GFX_COOKIE + '=([01]+)'));
+  const m = document.cookie.match(new RegExp('(?:^|; )' + GFX_COOKIE + '=([0-9]+)'));
   if (m) s = m[1];
   try {
     if (!s) s = localStorage.getItem(GFX_COOKIE) || '';
   } catch (e) {}
-  return s.length === GFX_KEYS.length ? Object.fromEntries(GFX_KEYS.map((k, i) => [k, s[i] === '1'])) : null;
+  // one digit per switch, then the background level (absent in cookies saved before it existed)
+  if (s.length < GFX_KEYS.length) return null;
+  const bg = Object.keys(BG_LEVELS)[s[GFX_KEYS.length]] || 'max';
+  return { ...Object.fromEntries(GFX_KEYS.map((k, i) => [k, s[i] === '1'])), bg };
 }
 function saveCustomGfx(S) {
-  const s = GFX_KEYS.map((k) => (S[k] ? 1 : 0)).join('');
+  const s = GFX_KEYS.map((k) => (S[k] ? 1 : 0)).join('') + Object.keys(BG_LEVELS).indexOf(S.bg);
   document.cookie = `${GFX_COOKIE}=${s}; max-age=31536000; path=/; SameSite=Lax`;
   try {
     localStorage.setItem(GFX_COOKIE, s);
@@ -4658,6 +4663,8 @@ function loadSettings() {
     cursor: true,
     mobile: false,
     mobileChosen: false,
+    gfxChosen: false,
+    bg: 'max',
     amb: true,
     music: 60,
     sfx: 80,
@@ -4667,9 +4674,11 @@ function loadSettings() {
   try {
     const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}'),
       o = { ...d, ...saved };
-    // switches changed before presets existed (or a reduced-motion system) stay as they are, as Custom
-    if (!GFX[saved.gfx]) {
-      o.gfx = GFX_KEYS.every((k) => o[k]) ? 'ultra' : 'custom';
+    // Until the player picks a preset, phones and tablets start on Medium and everything else on Ultra.
+    // Switches changed before presets existed (or a reduced-motion system) stay as they are, as Custom.
+    if (!GFX[saved.gfx] || (saved.gfx === 'ultra' && !saved.gfxChosen)) {
+      const touch = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches);
+      o.gfx = GFX_KEYS.every((k) => o[k]) ? (touch ? 'medium' : 'ultra') : 'custom';
       if (o.gfx === 'custom') saveCustomGfx(o);
     }
     Object.assign(o, o.gfx === 'custom' ? loadCustomGfx() : GFX[o.gfx].set);
@@ -8157,7 +8166,9 @@ Object.assign(Game.prototype, {
       <div class="set-cols"><div>${row(['hints', 'Enable hints', 'Show F(x) and the evaluation preview.'], lock)}${row(['method', 'Method label', 'Name the integration method.'], lock)}
         ${slide('music', 'Music volume')}${slide('sfx', 'Sound volume')}${row(['amb', 'Paint ambience', 'The swirling background makes a soft wash.'])}${row(['cursor', 'Pixel cursor', 'Off uses your system cursor.'])}${row(['mobile', 'Mobile mode', 'The FTOC calculator opens expanded.'])}
         <div class="set-row"><div><b>FULLSCREEN</b><small>${canFull ? 'Fill the whole display.' : 'Your browser does not allow it here.'}</small></div><button class="pbtn sm ${full ? 'red' : 'teal'}" id="fs-btn" ${canFull ? '' : 'disabled'} onclick="game.toggleFullscreen()">${full ? 'EXIT' : 'ENTER'}</button></div></div>
-      <div>${[
+      <div><div class="set-row ${preset ? 'locked' : ''}"><div><b>BACKGROUND${preset ? `<img src="${SPR.lock}">` : ''}</b><small>${preset ? `Set by ${preset}.` : 'Low is coarser, at 30 fps.'}</small></div><div class="seg seg3">${Object.entries(BG_LEVELS)
+        .map(([k, n]) => `<button class="${S.bg === k ? 'on' : ''}" data-bg="${k}" ${preset ? 'disabled' : ''} onclick="game.setBackground('${k}')">${n}</button>`)
+        .join('')}</div></div>${[
         ['juice', 'Extra juice', 'Fire, embers, sparks, and floating symbols.'],
         ['motion', 'Floating menus', 'Menus gently bob in place.'],
         ['curve', 'Convex screen', 'Bends the picture like real CRT glass.'],
@@ -8225,6 +8236,7 @@ Object.assign(Game.prototype, {
   setGraphics(id) {
     const S = this.settings;
     S.gfx = id;
+    S.gfxChosen = true;
     // the first visit to Custom starts from whatever is on screen
     Object.assign(S, id === 'custom' ? loadCustomGfx() : GFX[id].set);
     if (id === 'custom') saveCustomGfx(S);
@@ -8232,6 +8244,16 @@ Object.assign(Game.prototype, {
     this.applySettings();
     this.renderSettings();
     AU.fx('equip');
+  },
+  setBackground(level) {
+    const S = this.settings;
+    if (S.gfx !== 'custom' || !BG_LEVELS[level]) return AU.fx('deny');
+    S.bg = level;
+    saveCustomGfx(S);
+    this.saveSettings();
+    this.applySettings();
+    this.renderSettings();
+    AU.fx('toggleOn');
   },
   applyVolume() {
     const s = this.settings;
@@ -8257,7 +8279,7 @@ Object.assign(Game.prototype, {
     b.toggle('no-motion', !s.motion);
     b.toggle('no-juice', !s.juice);
     b.toggle('gfx-low', s.gfx === 'low');
-    BG.setQuality(s.gfx);
+    BG.setQuality(s.bg);
     b.toggle('no-method', !s.method && this.mode !== 'tutorial');
     LENS.set(s.curve);
     JUICE.on = s.juice;
@@ -8468,6 +8490,7 @@ Object.assign(Game.prototype, {
    ===================================================================== */
 const MARK_COLORS = ['#ffd23f', '#4aa8ff', '#ff7bd0', '#3ddc84', '#ff8a3d', '#b36bff'];
 const MARK_LETTERS = 'ABCDEF';
+const PAD_MAX = 14; // characters in a damage note
 Object.defineProperty(Game.prototype, 'canMark', {
   get() {
     return !this.diff.noMarks && !this.mod('noMarks');
@@ -8567,8 +8590,17 @@ Object.assign(Game.prototype, {
     });
     window.addEventListener('keydown', (e) => {
       if (this.pad) {
+        // in the field itself typing is left to the browser; only Enter and Escape are ours
+        if (e.target === $('np-disp')) {
+          e.stopImmediatePropagation();
+          if (e.key === 'Enter' || e.key === 'Escape') {
+            e.preventDefault();
+            this.padKey(e.key === 'Enter' ? 'OK' : 'CANCEL');
+          }
+          return;
+        }
         const map = { Backspace: 'DEL', Enter: 'OK', Escape: 'CANCEL', Delete: 'CLR' },
-          k = map[e.key] || (/^[0-9./ ]$/.test(e.key) ? e.key : null);
+          k = map[e.key] || (/^[0-9./() ]$/.test(e.key) ? e.key : null);
         if (!k) return;
         e.preventDefault();
         e.stopImmediatePropagation();
@@ -8578,10 +8610,16 @@ Object.assign(Game.prototype, {
         this.repaintMarks();
       }
     });
-    $('np-keys').innerHTML = ['7', '8', '9', 'DEL', '4', '5', '6', '/', '1', '2', '3', ' ', 'CLR', '0', '.', 'OK']
+    // the field also takes the device keyboard: tap it on a phone
+    $('np-disp').addEventListener('input', (e) => {
+      if (!this.pad) return;
+      this.pad.s = e.target.value.replace(/[^0-9./() ]/g, '').slice(0, PAD_MAX);
+      this.renderNumpad();
+    });
+    $('np-keys').innerHTML = ['7', '8', '9', 'DEL', '4', '5', '6', '/', '1', '2', '3', 'CLR', '(', '0', ')', '.', ' ', 'OK']
       .map(
         (k) =>
-          `<button class="key ${k === 'OK' ? 'ok' : k === 'DEL' || k === 'CLR' ? 'fn' : k === '/' || k === ' ' ? 'op' : 'num'}" data-k="${k}">${k === ' ' ? 'SPACE' : k}</button>`,
+          `<button class="key ${k === 'OK' ? 'ok' : k === 'DEL' || k === 'CLR' ? 'fn' : '/() '.includes(k) ? 'op' : 'num'}" data-k="${k}">${k === ' ' ? 'SPACE' : k}</button>`,
       )
       .join('');
     $('np-keys').addEventListener('click', (e) => {
@@ -8656,9 +8694,12 @@ Object.assign(Game.prototype, {
     this.hideTip();
     AU.fx('open');
     this.renderNumpad();
+    // ready to type, except on touch screens, where that would pop the keyboard over the numpad
+    if (!(window.matchMedia && matchMedia('(pointer: coarse)').matches)) $('np-disp').focus();
   },
   renderNumpad() {
-    $('np-disp').textContent = this.pad.s || '?';
+    const f = $('np-disp');
+    if (f.value !== this.pad.s) f.value = this.pad.s;
   },
   padKey(k) {
     const P = this.pad;
@@ -8679,12 +8720,13 @@ Object.assign(Game.prototype, {
     }
     if (k === 'CLR') P.s = '';
     else if (k === 'DEL') P.s = P.s.slice(0, -1);
-    else if (P.s.length < 8) P.s += k;
+    else if (P.s.length < PAD_MAX) P.s += k;
     AU.fx(k === 'CLR' || k === 'DEL' ? 'back' : 'key', k.charCodeAt(0));
     this.renderNumpad();
   },
   closeNumpad() {
     this.pad = null;
+    $('np-disp').blur();
     $('numpad-modal').classList.add('hidden');
   },
 });

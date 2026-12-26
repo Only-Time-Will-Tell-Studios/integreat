@@ -4540,6 +4540,12 @@ body.no-juice #cursor img {
   text-align: center;
 }
 #np-disp {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  text-align: center;
+  outline: none;
+  user-select: text;
   font-family: var(--px);
   font-size: 24px;
   color: var(--teal);
@@ -4548,7 +4554,9 @@ body.no-juice #cursor img {
   border-radius: 6px;
   padding: 14px 8px;
   margin-bottom: 12px;
-  white-space: pre;
+}
+#np-disp:focus {
+  border-color: var(--teal);
 }
 #np-keys {
   display: grid;
@@ -4560,6 +4568,7 @@ body.no-juice #cursor img {
   height: 58px;
 }
 #np-keys .key[data-k=' '] {
+  grid-column: span 3;
   font-family: var(--px);
   font-style: normal;
   font-size: 9px;
@@ -4611,4 +4620,18 @@ body.gfx-low *,
 body.gfx-low *::before,
 body.gfx-low *::after {
   animation-iteration-count: 1 !important;
+}
+
+/* ---------- the background's three levels ---------- */
+.set-row .seg3 {
+  flex: none;
+}
+.set-row .seg3 button {
+  font-size: 8px;
+  padding: 7px 8px;
+  min-width: 0;
+}
+
+.set-row .seg3 button[data-bg="half"] {
+  min-width: 64px;    /* greater width than the the other two buttons */
 }
