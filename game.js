@@ -461,6 +461,25 @@ const BG = {
   pulse: 1.0,
   gl: null,
   t0: performance.now(),
+  // the paint is drawn in blocks, so it needs one pixel per block: 320x200. Low graphics makes the blocks bigger.
+  size: [320, 200],
+  step: 0, // least ms between redraws; 0 = every frame
+  setQuality(level) {
+    this.size = level === 'low' ? [160, 100] : [320, 200];
+    this.step = level === 'low' || level === 'medium' ? 30 : 0; // 30 fps, with room for timer jitter
+    this.resize();
+  },
+  resize() {
+    if (!this.gl) return;
+    const cv = this.gl.canvas,
+      [w, h] = this.size;
+    if (cv.width !== w) {
+      cv.width = w;
+      cv.height = h;
+    }
+    this.gl.viewport(0, 0, w, h);
+    this.drawn = 0;
+  },
   setTheme(name) {
     const n = THEMES[name] || THEMES.normal;
     if (this.target !== n) {
@@ -471,8 +490,6 @@ const BG = {
   },
   init() {
     const cv = $('bg');
-    cv.width = 640;
-    cv.height = 400;
     const gl = cv.getContext('webgl');
     if (!gl) {
       $('app-scaler').classList.add('nogl');
@@ -482,7 +499,7 @@ const BG = {
     const vs = 'attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';
     const fs = `precision highp float;uniform vec2 res;uniform float time;uniform float ease;uniform vec3 c1,c2,c3;
     void main(){
-      vec2 uv=(floor(gl_FragCoord.xy/2.)*2.-0.5*res)/length(res);
+      vec2 uv=(floor(gl_FragCoord.xy)-0.5*res)/length(res);
       float l=length(uv);float amount=0.4;
       float ang=atan(uv.y,uv.x)+time*0.05+302.2-ease*20.*(amount*l+(1.-amount));
       vec2 mid=(res/length(res))/2.;
@@ -519,7 +536,7 @@ const BG = {
     const u = (n) => gl.getUniformLocation(pr, n);
     this.gl = gl;
     this.U = { res: u('res'), time: u('time'), ease: u('ease'), c1: u('c1'), c2: u('c2'), c3: u('c3') };
-    gl.viewport(0, 0, 640, 400);
+    this.resize();
   },
   frame(now) {
     const k = Math.min(4, (now - (this.lastT || now)) / 16.67);
@@ -527,10 +544,11 @@ const BG = {
     for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) this.cur[i][j] += (this.target[i][j] - this.cur[i][j]) * Math.min(1, 0.04 * k);
     this.pulse *= Math.pow(0.965, k);
     AU.ambience(now, this.pulse);
-    if (!this.gl) return;
+    if (!this.gl || (this.step && now - this.drawn < this.step)) return;
+    this.drawn = now;
     const g = this.gl,
       U = this.U;
-    g.uniform2f(U.res, 640, 400);
+    g.uniform2f(U.res, ...this.size);
     g.uniform1f(U.time, ((now - this.t0) / 1000) % 600);
     g.uniform1f(U.ease, 0.5 + this.pulse * 0.9);
     g.uniform3fv(U.c1, this.cur[0]);
@@ -563,6 +581,7 @@ const MOTES = {
       k = Math.min(4, (t - (this.lastT || t)) / 16.67);
     this.lastT = t;
     x.clearRect(0, 0, 640, 400);
+    if (!game.settings.juice) return;
     x.textBaseline = 'top';
     x.fillStyle = '#fff4d6';
     this.m.forEach((m) => {
@@ -619,7 +638,7 @@ const FX = {
       }
     } else this.jx = 0;
     scr.style.transform = sx || sy || this.jx ? `translate(${(sx + this.jx).toFixed(2)}px,${sy.toFixed(2)}px)` : '';
-    if (this.chroma > 0.08) {
+    if (this.chroma > 0.08 && game && game.settings.jitter) {
       if (!this.filterOn) {
         scr.style.filter = 'url(#chroma)';
         this.filterOn = true;
@@ -628,7 +647,7 @@ const FX = {
       $('chr-r').setAttribute('dx', d.toFixed(2));
       $('chr-b').setAttribute('dx', (-d).toFixed(2));
       this.chroma *= Math.pow(0.93, k);
-    } else if (this.filterOn) {
+    } else if (this.filterOn || this.chroma) {
       scr.style.filter = '';
       this.filterOn = false;
       this.chroma = 0;
@@ -943,13 +962,15 @@ const AU = {
   vol: { music: 0.6, sfx: 0.8, amb: true },
   _t: {},
 
-  // browsers only allow sound after the first click or key press
+  // Start right away, for browsers that allow it. Most hold sound until the first click, touch or key press:
+  // the context then waits, with the menu song already rendered, and that gesture lets it go.
   init() {
     const go = () => {
       if (!this.ctx) this.start();
-      else if (this.ctx.state === 'suspended' && !document.hidden) this.ctx.resume();
+      else if (this.ctx.state !== 'running' && !document.hidden) this.ctx.resume();
     };
-    ['pointerdown', 'keydown', 'touchend'].forEach((e) => window.addEventListener(e, go, true));
+    ['pointerdown', 'pointerup', 'click', 'keydown', 'touchend'].forEach((e) => window.addEventListener(e, go, true));
+    this.start();
     document.addEventListener('visibilitychange', () => {
       if (this.ctx) document.hidden ? this.ctx.suspend() : this.ctx.resume();
     });
@@ -986,6 +1007,10 @@ const AU = {
     this.verbIn = g(0.5, this.verb);
     this.verb.connect(this.sfx);
     this.startAmbience();
+    // while sound is held back, the main menu says how to get it
+    const hint = () => $('sound-hint').classList.toggle('hidden', c.state === 'running');
+    c.addEventListener('statechange', hint);
+    hint();
     this.ready = true;
     if (this.want) {
       const w = this.want;
@@ -4587,6 +4612,36 @@ const modBadge = (m, off) => {
 };
 
 const SETTINGS_KEY = 'integreat_settings';
+
+// ---------- graphics presets: the screen-effect switches, set together ----------
+const GFX_KEYS = ['curve', 'glow', 'vig', 'flicker', 'jitter', 'motion', 'juice'];
+const gfxSet = (off) => Object.fromEntries(GFX_KEYS.map((k) => [k, !off.includes(k)]));
+const GFX = {
+  low: { name: 'Low', desc: 'For the smoothest play: no screen effects or idle animation, and a coarser background at 30 fps.', set: gfxSet(['curve', 'glow', 'flicker', 'jitter', 'motion', 'juice']) },
+  medium: { name: 'Medium', desc: 'Everything but the convex screen and bloom. Background at 30 fps.', set: gfxSet(['curve', 'glow']) },
+  high: { name: 'High', desc: 'Everything but the convex screen.', set: gfxSet(['curve']) },
+  ultra: { name: 'Ultra', desc: 'Everything on.', set: gfxSet([]) },
+  custom: { name: 'Custom', desc: 'Your own mix of the screen effects below.' },
+};
+// the Custom mix is kept in a cookie (and in local storage, for places where cookies are off)
+const GFX_COOKIE = 'integreat_gfx';
+function loadCustomGfx() {
+  let s = '';
+  const m = document.cookie.match(new RegExp('(?:^|; )' + GFX_COOKIE + '=([01]+)'));
+  if (m) s = m[1];
+  try {
+    if (!s) s = localStorage.getItem(GFX_COOKIE) || '';
+  } catch (e) {}
+  return s.length === GFX_KEYS.length ? Object.fromEntries(GFX_KEYS.map((k, i) => [k, s[i] === '1'])) : null;
+}
+function saveCustomGfx(S) {
+  const s = GFX_KEYS.map((k) => (S[k] ? 1 : 0)).join('');
+  document.cookie = `${GFX_COOKIE}=${s}; max-age=31536000; path=/; SameSite=Lax`;
+  try {
+    localStorage.setItem(GFX_COOKIE, s);
+  } catch (e) {}
+}
+
 function loadSettings() {
   const calm = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
   const d = {
@@ -4602,6 +4657,7 @@ function loadSettings() {
     juice: !calm,
     cursor: true,
     mobile: false,
+    mobileChosen: false,
     amb: true,
     music: 60,
     sfx: 80,
@@ -4609,7 +4665,14 @@ function loadSettings() {
     infDiff: 'easy',
   };
   try {
-    const o = { ...d, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}') };
+    const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}'),
+      o = { ...d, ...saved };
+    // switches changed before presets existed (or a reduced-motion system) stay as they are, as Custom
+    if (!GFX[saved.gfx]) {
+      o.gfx = GFX_KEYS.every((k) => o[k]) ? 'ultra' : 'custom';
+      if (o.gfx === 'custom') saveCustomGfx(o);
+    }
+    Object.assign(o, o.gfx === 'custom' ? loadCustomGfx() : GFX[o.gfx].set);
     if (!DIFFICULTY[o.difficulty] && o.difficulty !== 'custom') o.difficulty = 'normal';
     if (!INF_DIFF[o.infDiff]) o.infDiff = 'easy';
     if (!DIFFICULTY[o.difficulty] || !DIFFICULTY[o.difficulty].lock) o.difficulty = presetOf(o);
@@ -4863,7 +4926,7 @@ class Game {
     );
   }
   closeOverlays() {
-    ['cashout', 'game-over-screen', 'numpad-modal', 'joker-modal', 'trojan-modal', 'rj-zoom', 'settings-modal', 'picker', 'rj-table'].forEach((id) =>
+    ['cashout', 'game-over-screen', 'confirm-modal', 'numpad-modal', 'joker-modal', 'trojan-modal', 'rj-zoom', 'settings-modal', 'picker', 'rj-table'].forEach((id) =>
       $(id).classList.add('hidden'),
     );
     this.audioMood();
@@ -5375,6 +5438,10 @@ class Game {
 
   // ------------------------------------------------------------ inputs
   bindInputs() {
+    window.addEventListener('pointerdown', (e) => this.detectTouch(e), true);
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') this.cancelAbort();
+    });
     $('btn-integrate').addEventListener('click', () => this.performIntegration());
     ['a', 'b'].forEach((k) => {
       const slot = $('slot-' + k);
@@ -5389,18 +5456,7 @@ class Game {
       },
       { passive: false },
     );
-    this.canvas.addEventListener('mousedown', (e) => {
-      this.isDraggingGraph = true;
-      this.lastMousePos = { x: e.clientX, y: e.clientY };
-    });
-    window.addEventListener('mousemove', (e) => {
-      if (!this.isDraggingGraph) return;
-      const s = this.getScale();
-      this.pan.x += (e.clientX - this.lastMousePos.x) / s;
-      this.pan.y += (e.clientY - this.lastMousePos.y) / s;
-      this.lastMousePos = { x: e.clientX, y: e.clientY };
-    });
-    window.addEventListener('mouseup', () => (this.isDraggingGraph = false));
+    this.bindGraphPointers();
     // hand: tilt toward cursor, click to select, drag to place
     this.bindDrag();
     const hc = $('hand-container');
@@ -5450,6 +5506,48 @@ class Game {
       tip.style.left = x + 'px';
       tip.style.top = y + 'px';
     });
+  }
+  // one finger or the mouse drags the graph; two fingers pinch to zoom around the point between them
+  bindGraphPointers() {
+    const cv = this.canvas,
+      held = new Map();
+    const at = (e) => pointerApp(e.clientX, e.clientY);
+    const grip = () => {
+      const [p, q = p] = [...held.values()];
+      return { x: (p[0] + q[0]) / 2, y: (p[1] + q[1]) / 2, d: Math.hypot(p[0] - q[0], p[1] - q[1]) };
+    };
+    cv.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 || held.size >= 2) return;
+      held.set(e.pointerId, at(e));
+      this.isDraggingGraph = true;
+      try {
+        cv.setPointerCapture(e.pointerId);
+      } catch (x) {}
+    });
+    cv.addEventListener('pointermove', (e) => {
+      if (!held.has(e.pointerId)) return;
+      const was = grip();
+      held.set(e.pointerId, at(e));
+      const now = grip(),
+        P = this.pan;
+      if (was.d > 0 && now.d > 0) {
+        const z = Math.max(0.15, Math.min((P.zoom * now.d) / was.d, 8)),
+          r = z / P.zoom,
+          box = appRect(cv),
+          mx = was.x - box.left - box.width / 2,
+          my = was.y - box.top - box.height / 2;
+        P.x = mx - (mx - P.x) * r;
+        P.y = my - (my - P.y) * r;
+        P.zoom = z;
+      }
+      P.x += now.x - was.x;
+      P.y += now.y - was.y;
+    });
+    const lift = (e) => {
+      held.delete(e.pointerId);
+      this.isDraggingGraph = held.size > 0;
+    };
+    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((t) => cv.addEventListener(t, lift));
   }
   // the vertical slider on the graph: a multiplier on the automatic y-axis, from x0.1 to x10
   bindYScale() {
@@ -8038,10 +8136,11 @@ Object.assign(Game.prototype, {
   },
   renderSettings() {
     const S = this.settings,
+      preset = S.gfx !== 'custom' && GFX[S.gfx].name,
       D = DIFFICULTY[S.difficulty],
       lock = D && D.lock;
-    const row = ([k, n, d], off) =>
-      `<div class="set-row ${off ? 'locked' : ''}"><div><b>${n.toUpperCase()}${off ? `<img src="${SPR.lock}">` : ''}</b><small>${off ? `Locked on ${D.name}.` : d}</small></div><button class="tgl ${S[k] ? 'on' : ''}" data-set="${k}" ${off ? 'disabled' : ''} aria-label="${n}" onclick="game.setSetting('${k}')"><i></i></button></div>`;
+    const row = ([k, n, d], off, why) =>
+      `<div class="set-row ${off ? 'locked' : ''}"><div><b>${n.toUpperCase()}${off ? `<img src="${SPR.lock}">` : ''}</b><small>${off ? why || `Locked on ${D.name}.` : d}</small></div><button class="tgl ${S[k] ? 'on' : ''}" data-set="${k}" ${off ? 'disabled' : ''} aria-label="${n}" onclick="game.setSetting('${k}')"><i></i></button></div>`;
     const slide = (k, n) =>
       `<div class="set-row"><div><b>${n.toUpperCase()}</b></div><div class="vol"><input type="range" min="0" max="100" step="5" value="${S[k]}" style="--v:${S[k]}%" aria-label="${n}" oninput="game.setVolume('${k}',this)"><span id="vol-${k}">${S[k]}</span></div></div>`;
     const full = !!(document.fullscreenElement || document.webkitFullscreenElement),
@@ -8052,23 +8151,37 @@ Object.assign(Game.prototype, {
         return `<button class="${S.difficulty === id ? 'on' : ''}" style="--sc:${DIFFICULTY[id].color}" data-diff="${id}" ${off ? 'disabled' : ''} onclick="game.setDifficulty('${id}')">${off ? `<img src="${SPR.lock}">` : ''}${DIFFICULTY[id].name.toUpperCase()}</button>`;
       }).join('')}</div>
         <small>${D ? D.desc : 'Custom: hints on, method labels off.'}${this.inRun() && this.mode !== 'tutorial' ? (lock ? ' Finish or abort the run to change it.' : ' Master and Insane can only be chosen from the main menu.') : ''}</small></div>
+      <div class="diffbox"><div class="lbl">GRAPHICS</div><div class="seg">${Object.entries(GFX)
+        .map(([id, g]) => `<button class="${S.gfx === id ? 'on' : ''}" data-gfx="${id}" onclick="game.setGraphics('${id}')">${g.name.toUpperCase()}</button>`)
+        .join('')}</div><small>${GFX[S.gfx].desc}</small></div>
       <div class="set-cols"><div>${row(['hints', 'Enable hints', 'Show F(x) and the evaluation preview.'], lock)}${row(['method', 'Method label', 'Name the integration method.'], lock)}
         ${slide('music', 'Music volume')}${slide('sfx', 'Sound volume')}${row(['amb', 'Paint ambience', 'The swirling background makes a soft wash.'])}${row(['cursor', 'Pixel cursor', 'Off uses your system cursor.'])}${row(['mobile', 'Mobile mode', 'The FTOC calculator opens expanded.'])}
         <div class="set-row"><div><b>FULLSCREEN</b><small>${canFull ? 'Fill the whole display.' : 'Your browser does not allow it here.'}</small></div><button class="pbtn sm ${full ? 'red' : 'teal'}" id="fs-btn" ${canFull ? '' : 'disabled'} onclick="game.toggleFullscreen()">${full ? 'EXIT' : 'ENTER'}</button></div></div>
       <div>${[
-        ['juice', 'Extra juice', 'Fire, embers, sparks and idle movement.'],
+        ['juice', 'Extra juice', 'Fire, embers, sparks, and floating symbols.'],
         ['motion', 'Floating menus', 'Menus gently bob in place.'],
         ['curve', 'Convex screen', 'Bends the picture like real CRT glass.'],
         ['vig', 'Vignette', 'Darkens the edges of the screen.'],
         ['flicker', 'Flicker', 'Faint CRT brightness flicker.'],
-        ['jitter', 'Analog jitter', 'Tiny sub-pixel horizontal wobble.'],
+        ['jitter', 'Analog jitter', 'Horizontal wobble and color split on hits.'],
         ['glow', 'Bloom & halation', 'Bright colours bleed through the scanlines.'],
       ]
-        .map((r) => row(r))
+        .map((r) => row(r, !!preset, `Set by ${preset}.`))
         .join('')}</div></div>` +
       (this.inRun()
-        ? `<button class="pbtn red" style="width:100%;margin-top:2px" onclick="game.toMenu()">${this.mode === 'tutorial' ? 'LEAVE THE TUTORIAL' : 'ABORT RUN'}</button>`
+        ? `<button class="pbtn red" style="width:100%;margin-top:2px" onclick="${this.mode === 'tutorial' ? 'game.toMenu()' : 'game.askAbort()'}">${this.mode === 'tutorial' ? 'LEAVE THE TUTORIAL' : 'ABORT RUN'}</button>`
         : '');
+  },
+  // the confirmation sits over Options, so the clocks stay paused while the player decides
+  askAbort() {
+    $('confirm-modal').classList.remove('hidden');
+    AU.fx('open');
+  },
+  cancelAbort() {
+    const m = $('confirm-modal');
+    if (m.classList.contains('hidden')) return;
+    m.classList.add('hidden');
+    AU.fx('close');
   },
   saveSettings() {
     try {
@@ -8079,8 +8192,14 @@ Object.assign(Game.prototype, {
     const S = this.settings,
       help = k === 'hints' || k === 'method';
     if (help && (DIFFICULTY[S.difficulty] || {}).lock) return AU.fx('deny');
+    const effect = GFX_KEYS.includes(k);
+    if (effect && S.gfx !== 'custom') return AU.fx('deny');
     S[k] = !S[k];
-    if (k === 'mobile') this.setCalcBig(S[k]);
+    if (effect) saveCustomGfx(S);
+    if (k === 'mobile') {
+      S.mobileChosen = true; // the player's choice outranks touch detection from now on
+      this.setCalcBig(S[k]);
+    }
     if (help) S.difficulty = presetOf(S);
     AU.fx(S[k] ? 'toggleOn' : 'toggleOff');
     this.saveSettings();
@@ -8094,6 +8213,25 @@ Object.assign(Game.prototype, {
     this.saveSettings();
     this.applyVolume();
     if (k === 'sfx') AU.fx('coin', 2, 90);
+  },
+  // the first touch switches Mobile mode on, unless the player has set it themselves
+  detectTouch(e) {
+    const S = this.settings;
+    if (e.pointerType !== 'touch' || S.mobile || S.mobileChosen) return;
+    S.mobile = true;
+    this.saveSettings();
+    if (!$('settings-modal').classList.contains('hidden')) this.renderSettings();
+  },
+  setGraphics(id) {
+    const S = this.settings;
+    S.gfx = id;
+    // the first visit to Custom starts from whatever is on screen
+    Object.assign(S, id === 'custom' ? loadCustomGfx() : GFX[id].set);
+    if (id === 'custom') saveCustomGfx(S);
+    this.saveSettings();
+    this.applySettings();
+    this.renderSettings();
+    AU.fx('equip');
   },
   applyVolume() {
     const s = this.settings;
@@ -8118,6 +8256,8 @@ Object.assign(Game.prototype, {
     b.toggle('no-glow', !s.glow);
     b.toggle('no-motion', !s.motion);
     b.toggle('no-juice', !s.juice);
+    b.toggle('gfx-low', s.gfx === 'low');
+    BG.setQuality(s.gfx);
     b.toggle('no-method', !s.method && this.mode !== 'tutorial');
     LENS.set(s.curve);
     JUICE.on = s.juice;

@@ -1099,6 +1099,7 @@ body.no-method #method-tag {
   --bd: 7s;
 }
 #graph-wrap {
+  touch-action: none;
   position: relative;
   height: 350px;
   background: #0a0618;
@@ -2941,8 +2942,10 @@ body.no-method #method-tag {
   z-index: 600;
   border: 2px solid #120d1e;
 }
+/* will-change keeps each window on its own layer, as the float animation did: without it phones flickered */
 body.no-motion .win {
   animation: none;
+  will-change: transform;
 }
 #status-win.compact .scorebox {
   padding: 4px;
@@ -4440,6 +4443,7 @@ body.no-juice #cursor img {
   top: 564px;
   width: 668px;
   z-index: 20;
+  transition: top 0.35s cubic-bezier(0.3, 1.2, 0.5, 1);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -4448,6 +4452,10 @@ body.no-juice #cursor img {
 }
 #mark-strip > * {
   pointer-events: auto;
+}
+/* a collapsed graph leaves only its header, and the marks move up under it */
+#graph-win.collapsed ~ #mark-strip {
+  top: 210px;
 }
 .markchip {
   display: flex;
@@ -4563,4 +4571,44 @@ body.no-juice #cursor img {
   line-height: 0;
   padding: 0 2px;
   color: #a79fd0;
+}
+
+/* ---------- abort confirmation: above Options ---------- */
+#confirm-modal {
+  z-index: 92;
+}
+#confirm-modal .win {
+  width: 420px;
+}
+#confirm-modal .win-body {
+  padding: 18px;
+  text-align: center;
+}
+#confirm-text {
+  font-size: 21px;
+  margin: 0 0 18px;
+}
+.confirm-btns {
+  display: flex;
+  justify-content: center;
+  gap: 14px;
+}
+
+#sound-hint {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 42px;
+  text-align: center;
+  font-family: var(--px);
+  font-size: 9px;
+  color: var(--gold);
+  pointer-events: none;
+}
+
+/* ---------- Low graphics: endless animations play once and rest ---------- */
+body.gfx-low *,
+body.gfx-low *::before,
+body.gfx-low *::after {
+  animation-iteration-count: 1 !important;
 }

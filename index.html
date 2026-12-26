@@ -58,6 +58,7 @@
               <button class="pbtn big gold" onclick="game.toggleSettings()">OPTIONS</button>
             </div>
             <div id="mode-box"></div>
+            <div id="sound-hint" class="hidden">CLICK OR TAP ANYWHERE FOR SOUND</div>
             <div class="credit">Made by Only Time Will Tell Studios</div>
           </div>
 
@@ -205,7 +206,7 @@
                       <div id="antideriv-display" class="math">?</div>
                     </div>
                   </div>
-                  <div class="ghint">Scroll to zoom · drag to pan</div>
+                  <div class="ghint">Scroll or pinch to zoom · drag to pan</div>
                   <div id="fog" class="hidden">FOG OF INTEGRATION</div>
                 </div>
               </div>
@@ -349,6 +350,18 @@
             <div class="win" style="width: 840px">
               <div class="win-title"><span>OPTIONS</span><button class="ibtn" onclick="game.toggleSettings()">X</button></div>
               <div class="win-body" style="padding: 18px" id="settings-body"></div>
+            </div>
+          </div>
+          <div id="confirm-modal" class="screen modal hidden" onclick="if (event.target === this) game.cancelAbort();">
+            <div class="win" role="alertdialog" aria-labelledby="confirm-title" aria-describedby="confirm-text">
+              <div class="win-title"><span id="confirm-title">ABORT RUN?</span></div>
+              <div class="win-body">
+                <p id="confirm-text">This run will be lost. You can't get it back.</p>
+                <div class="confirm-btns">
+                  <button class="pbtn grey" onclick="game.cancelAbort()">KEEP PLAYING</button
+                  ><button class="pbtn red" onclick="game.toMenu()">ABORT RUN</button>
+                </div>
+              </div>
             </div>
           </div>
           <div id="game-over-screen" class="screen hidden">
