@@ -1,6 +1,6 @@
-/* INTEGREAT!  -  a calculus roguelike by Rohan Inampudi */
+/* INTEGREAT! */
 /* =====================================================================
-   INTEGREAT!  ·  assets, background, screen effects
+   assets, background, screen effects
    ===================================================================== */
 const $ = (id) => document.getElementById(id);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -4152,6 +4152,7 @@ class Fire {
     this.power = 0;
     this.target = 0;
     this.t = 0;
+    this.phase = 0;
     this.grid = Float32Array.from({ length: 64 * 64 }, Math.random);
   }
   noise(x, y) {
@@ -4178,6 +4179,8 @@ class Fire {
       return;
     }
     if (t - this.t < 33) return;
+    // time runs faster the hotter it is; adding it up in steps keeps a change of speed from jumping the flames
+    this.phase += Math.min(0.1, (t - this.t) / 1000) * (0.5 + 2 * this.power);
     this.t = t;
     this.lit = true;
     const W = Math.round(this.host.clientWidth / 2),
@@ -4189,27 +4192,46 @@ class Fire {
       this.im = this.x.createImageData(W, H);
     }
     const d = this.im.data,
-      time = t / 1000,
-      base = H * (0.2 + 0.46 * this.power);
-    this.host.style.setProperty('--heat', this.power.toFixed(2));
+      time = this.phase,
+      hot = Math.min(1, this.power),
+      base = H * (0.17 + 0.5 * hot),
+      wild = 0.9 + 0.45 * this.power,
+      core = 0.76 - 0.28 * hot;
+    this.host.style.setProperty('--heat', hot.toFixed(2));
     for (let x = 0; x < W; x++)
       for (let y = 0; y < H; y++) {
         // y counts up from the bottom of the box
         const sx = x + (this.noise(x * 0.09, y * 0.09 - time * 2.6) - 0.5) * 14 + Math.sin(y * 0.17 - time * 6) * 1.6;
         const tongue = this.noise(sx * 0.13, time * 1.5),
           lick = this.noise(sx * 0.2 + 11, y * 0.11 - time * 4.2);
-        const k = base * (0.35 + 1.15 * tongue) - y + (lick - 0.5) * base * 1.1,
+        const k = base * (0.35 + 1.15 * tongue) - y + (lick - 0.5) * base * wild,
           i = ((H - 1 - y) * W + x) * 4;
         if (k <= 0) {
           d[i + 3] = 0;
           continue;
         }
-        const c = k > base * 0.68 ? this.inner : this.outer;
+        const c = k > base * core ? this.inner : this.outer;
         d[i] = c[0];
         d[i + 1] = c[1];
         d[i + 2] = c[2];
         d[i + 3] = 255;
       }
+    // past a middling heat, embers break away and fly up
+    for (let e = 0, n = Math.round((this.power - 0.55) * 26); e < n; e++) {
+      const up = (time * (0.55 + (e % 4) * 0.14) + e * 0.37) % 1,
+        x = Math.round(((e * 0.618) % 1) * (W - 3) + Math.sin(up * 9 + e) * 2),
+        y = Math.round((1 - up) * (H - 2));
+      for (let p = 0; p < 4; p++) {
+        const px = x + (p & 1),
+          py = y + (p >> 1);
+        if (px < 0 || px >= W) continue;
+        const i = (py * W + px) * 4;
+        d[i] = this.inner[0];
+        d[i + 1] = this.inner[1];
+        d[i + 2] = this.inner[2];
+        d[i + 3] = 255;
+      }
+    }
     this.x.putImageData(this.im, 0, 0);
   }
 }
@@ -4402,19 +4424,34 @@ const JUICE = {
     return { x: ox + g('--x') + Math.sin(a) * arm, y: oy + g('--y') - Math.cos(a) * arm, s: 1, r: g('--r') };
   },
 
+  // a new run starts cold
+  douse() {
+    this.litAt = 0;
+    [this.mult, this.score].forEach((f) => {
+      if (f) f.power = f.target = 0;
+    });
+  },
+
   // ---------- per-frame life ----------
   frame(t) {
     if (!this.mult) return;
     const g = game,
       play = g.scene === 'game';
-    this.mult.target = this.on && play && g.mult >= 1.75 ? Math.min(1, 0.22 + (g.mult - 1.75) / 4.2) : 0;
-    this.score.target =
-      this.on && play && g.roundPar > 0 && g.levelInRound > 0 && !g.infinity
-        ? g.roundScore >= g.roundPar && g.roundScore > 0
-          ? Math.min(1, 0.45 + (g.roundScore / g.roundPar - 1))
+    const on = this.on && play,
+      rise = (ratio, full) => Math.log(ratio) / Math.log(full);
+    this.mult.target = on && g.mult >= 1.75 ? Math.min(1.5, 0.25 + 0.75 * rise(g.mult / 1.75, 10 / 1.75)) : 0;
+    // The round score catches fire when it reaches par, and remembers the score it lit at: par climbs with every
+    // new level, so it stays alight until the score itself drops below that mark (a penalty, a wipe or a new round).
+    if (this.litAt && g.roundScore < this.litAt) this.litAt = 0;
+    if (!this.litAt && !g.infinity && g.roundPar > 0 && g.roundScore >= g.roundPar) this.litAt = g.roundPar;
+    this.score.target = !on
+      ? 0
+      : g.infinity
+        ? g.streak >= 3
+          ? Math.min(1.5, 0.25 + (g.streak - 3) * 0.06)
           : 0
-        : this.on && play && g.infinity && g.streak >= 3
-          ? Math.min(0.9, 0.2 + g.streak * 0.05)
+        : this.litAt
+          ? Math.min(1.5, 0.3 + 0.7 * rise(g.roundScore / this.litAt, 5))
           : 0;
     this.mult.frame(t);
     this.score.frame(t);
@@ -4627,6 +4664,10 @@ class Game {
     this.roundScore = 0;
     this.displayRoundScore = 0;
     this.mult = 1.0;
+    const sd = $('score-display');
+    sd._anim = (sd._anim || 0) + 1;
+    sd.innerText = '0';
+    JUICE.douse();
     this.inventory = Object.fromEntries(ITEM_IDS.map((k) => [k, 0]));
     // booster pack upgrades
     this.jokerChance = 0;
@@ -8755,6 +8796,10 @@ const OTWT = {
     this.timers.forEach(clearTimeout);
     this.timers = [];
   },
+  // a letter card carries small copies in its corners like a number card; the blank one is the logo, in the middle
+  face(l) {
+    return `<div class="face otwt">${l ? `<span class="cn tl">${l}</span><span class="ltr">${l}</span><span class="cn br">${l}</span>` : `<img src="${OTWT_LOGO}" alt="OTWT logo">`}<div class="shine"></div></div>`;
+  },
   check() {
     const cards = [...$('menu-fan').querySelectorAll('.card')];
     if (this.on || cards.length !== 5 || !cards.every((c) => c.querySelector('.face.joker'))) return;
@@ -8770,8 +8815,7 @@ const OTWT = {
     FX.pulse(3);
     cards.forEach((c, i) =>
       later(800 + i * 240, () => {
-        c.querySelector('.face').outerHTML =
-          `<div class="face otwt">${i ? `<span class="ltr">${'OTWT'[i - 1]}</span>` : `<img src="${OTWT_LOGO}" alt="OTWT logo">`}<div class="shine"></div></div>`;
+        c.querySelector('.face').outerHTML = OTWT.face(['O', 'T', '', 'W', 'T'][i]);
         c.classList.remove('flip');
         void c.offsetWidth;
         c.classList.add('flip');
@@ -9223,7 +9267,10 @@ const TUT = {
       this._lv = i;
     }
     if (s.setup) s.setup();
-    if (s.ribbon) $('tutorial-msg').innerText = s.ribbon;
+    if (s.ribbon) {
+      $('tutorial-msg').innerText = s.ribbon;
+      $('status-win').classList.add('touring');
+    }
     const b = $('tutorial-bubble');
     b.classList.remove('hidden');
     b.style.left = s.pos.x + 'px';
@@ -9372,6 +9419,7 @@ const TUT = {
     $('tutorial-bubble').classList.add('hidden');
     $('tut-arrow').classList.add('hidden');
     $('tutorial-msg').innerText = '';
+    $('status-win').classList.remove('touring');
     document.querySelectorAll('.tut-glow').forEach((e) => e.classList.remove('tut-glow'));
   },
   quit() {

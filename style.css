@@ -4271,8 +4271,8 @@ body.no-juice #graph-fx {
   font-size: 16px;
 }
 .blind .chip img {
-  width: 42px;
-  height: 42px;
+  width: 36px;
+  height: 36px;
   filter: drop-shadow(2px 3px 0 rgba(0, 0, 0, 0.6));
 }
 
@@ -4338,9 +4338,23 @@ body.no-juice #cursor img {
     0 0 12px rgba(255, 255, 255, 0.55);
   padding-left: 4px;
 }
+.face.otwt .cn {
+  color: #fff;
+}
 .face.otwt img {
   width: 80px;
   height: 80px;
   image-rendering: auto;
   filter: drop-shadow(0 0 6px rgba(255, 255, 255, 0.5));
+}
+
+/* the tutorial ribbon takes its room from the score boxes */
+#status-win.touring .scorebox,
+#status-win.touring .multbox {
+  height: 62px;
+  padding: 3px;
+}
+#status-win.touring.compact .scorebox,
+#status-win.touring.compact .multbox {
+  height: 52px;
 }
