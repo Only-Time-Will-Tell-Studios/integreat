@@ -4426,6 +4426,7 @@ const PACKS = {
     open: (g) => {
       const n = 1 + rnd(3);
       g.gems += n;
+      g.earnedGems += n;
       banner(`+${n} GEM${n > 1 ? 'S' : ''}`, 'THE GEODE CRACKS OPEN', 'opt');
     },
     desc: () => 'Crack it open for 1 to 3 gems.',
@@ -5167,6 +5168,8 @@ class Game {
     this.round = 0;
     this.coins = 0;
     this.gems = 0;
+    this.earnedCoins = 0; // everything made this run, spent or not
+    this.earnedGems = 0;
     this.skips = 0;
     this.totalScore = 0;
     this.roundScore = 0;
@@ -6178,6 +6181,8 @@ Object.assign(Game.prototype, {
         inventory: { ...this.inventory },
         coins: this.coins,
         gems: this.gems,
+        earnedCoins: this.earnedCoins,
+        earnedGems: this.earnedGems,
         skips: this.skips,
         totalScore: this.totalScore,
         startMult: this.startMult,
@@ -6317,6 +6322,7 @@ Object.assign(Game.prototype, {
       roundScore: this.roundScore,
       mult: this.mult,
       coins: this.coins,
+      earnedCoins: this.earnedCoins,
       totalScore: this.totalScore,
       stolen: this.stolen,
       attacks: this.attacks,
@@ -6354,8 +6360,10 @@ Object.assign(Game.prototype, {
     if (k) spawnFloatingText(`-${k} COIN${k > 1 ? 'S' : ''}`, ...centerOf('status-win'), 'text-rose-400', 300);
     return k;
   },
-  gainCoins(n, why = '', from) {
+  // `returned` is the part that was already yours, such as coins a thief gives back: not earned twice
+  gainCoins(n, why = '', from, returned = 0) {
     this.coins += n;
+    this.earnedCoins += n - returned;
     JUICE.coins(n, from || centerOf('enemy-win'));
     spawnFloatingText(`+${n} COIN${n > 1 ? 'S' : ''}${why}`, ...centerOf('status-win'), 'text-yellow-400', 300);
   },
@@ -6622,7 +6630,7 @@ Object.assign(Game.prototype, {
     this.enemyHP = Math.min(this.enemyHP, 0);
     this.state = 'resolving';
     if (perfect && this.baseMods.includes('thief')) {
-      this.gainCoins(this.stolen + 3);
+      this.gainCoins(this.stolen + 3, '', undefined, this.stolen);
       this.stolen = 0;
     }
     if (this.mod('bounty') && this.baseMods.length) this.gainCoins(this.baseMods.length);
@@ -6923,6 +6931,8 @@ Object.assign(Game.prototype, {
     }
     this.coins += total;
     this.gems += gems;
+    this.earnedCoins += total;
+    this.earnedGems += gems;
     this.updateGlobalUI();
     $('co-go').style.visibility = 'visible';
   },
@@ -8959,7 +8969,7 @@ Object.assign(Game.prototype, {
         : `${Math.min(this.levelInRound, this.levelsPerRound)}/${this.levelsPerRound}`;
     ld.style.color = this.isBoss ? '#ff4c5b' : '#fff';
     $('hub-coins').innerHTML =
-      `<span style="display:flex;align-items:center;gap:6px"><img src="${SPR.coin}" style="width:14px">${coins}${this.infinity ? `<button class="pbtn sm red" style="margin-left:12px" onclick="game.closeInfShop()">BACK TO LEVEL ${this.levelInRound}</button>` : `<img src="${SPR.gem}" style="width:14px;margin-left:8px"><span style="color:var(--teal)">${gems}</span>`}</span>`;
+      `<span class="earned" data-tip="EARNED THIS RUN|Everything you have made so far, spent or not."><small>EARNED THIS RUN</small><img src="${SPR.coin}">${this.earnedCoins}${this.infinity ? '' : `<img src="${SPR.gem}"><span style="color:var(--teal)">${this.earnedGems}</span>`}</span>${this.infinity ? `<button class="pbtn sm red" style="margin-left:12px" onclick="game.closeInfShop()">BACK TO LEVEL ${this.levelInRound}</button>` : ''}`;
     $('skip-btn').classList.toggle('hidden', this.infinity || !(this.cheat('skips') || this.skips > 0));
     $('skip-btn').disabled = !this.canSkip();
     $('skip-count').innerHTML = 'x' + (this.cheat('skips') ? INF : this.skips);

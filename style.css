@@ -4894,3 +4894,25 @@ body.gfx-low *::after {
   font-size: 19px;
   color: #c9c2e8;
 }
+
+/* ---------- hub header: what the run has earned ---------- */
+#hub-coins {
+  display: flex;
+  align-items: center;
+}
+#hub-coins .earned {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+#hub-coins small {
+  font-size: 7px;
+  color: #c9c2e8;
+  margin-right: 4px;
+}
+#hub-coins img {
+  width: 14px;
+}
+#hub-coins img ~ img {
+  margin-left: 8px;
+}
