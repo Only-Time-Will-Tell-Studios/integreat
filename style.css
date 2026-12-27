@@ -2126,16 +2126,6 @@ body.no-method #method-tag {
   gap: 6px;
 }
 
-.rjcard .rar {
-  position: absolute;
-  top: 6px;
-  right: 6px;
-  width: 8px;
-  height: 8px;
-  border: 2px solid var(--ink);
-  background: var(--rc, #9fd0ff);
-  transform: rotate(45deg);
-}
 .rjcard.r-rare {
   box-shadow:
     0 0 0 2px var(--ink),
@@ -2165,12 +2155,6 @@ body.no-method #method-tag {
   background: linear-gradient(115deg, transparent 35%, rgba(255, 255, 255, 0.4) 50%, transparent 65%);
   transform: translateX(-120%);
   animation: shine 3s infinite;
-}
-.rjbig .rar {
-  width: 18px;
-  height: 18px;
-  top: 18px;
-  right: 18px;
 }
 .rtag {
   font-family: var(--px);
@@ -2739,7 +2723,11 @@ body.no-method #method-tag {
   align-items: center;
   gap: 8px;
 }
+.tut-b .act .pbtn {
+  white-space: nowrap;
+}
 .tut-b .act .linkbtn {
+  white-space: nowrap;
   width: auto;
   color: #7a6a9a;
   margin-right: auto;

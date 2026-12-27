@@ -354,6 +354,112 @@ const SPR_DEF = {
   lock: ['..eeee..', '.e....e.', '.e....e.', 'yyyyyyyy', 'yyykkyyy', 'yyykkyyy', 'yyyyyyyy', 'YYYYYYYY'],
   shopbag: ['..wwww..', '.w....w.', 'rrrrrrrr', 'rryyyyrr', 'rryrrrrr', 'rrryyrrr', 'rrrrryrr', 'rryyyyrr', 'RRRRRRRR'],
 };
+Object.assign(SPR_DEF, {
+  mirror: [
+    '.....ww.....',
+    '..c..ww..c..',
+    '..cc.ww.cc..',
+    '..ccbwwbcc..',
+    '..ccbwwbcc..',
+    '..cc.ww.cc..',
+    '..c..ww..c..',
+    '.....ww.....',
+  ],
+  bars: [
+    '....wwww....',
+    '..ww....ww..',
+    '.w..gggg..w.',
+    'w.gggggggg.w',
+    '..gg.gg.gg..',
+    '..gg.gg.gg..',
+    '..GG.GG.GG..',
+    'llllllllllll',
+  ],
+  swap: [
+    '.....oooo...',
+    '......oooo..',
+    'oooooooooo..',
+    '......oooo..',
+    '...yyyy.....',
+    '..yyyyyyyyyy',
+    '...yyyy.....',
+    '....yyy.....',
+  ],
+  sigma: [
+    'pppppppppp..',
+    'pppppppppp..',
+    '.PPp........',
+    '...pp.......',
+    '....pp......',
+    '...pp.......',
+    '.ppP........',
+    'pppppppppp..',
+    'PPPPPPPPPP..',
+  ],
+  loop: [
+    '...tttt.....',
+    '.tt....tt...',
+    't........t.t',
+    't.......tttt',
+    '.........tt.',
+    '.tt.........',
+    'tttt.......t',
+    't.t........t',
+    '...tt....tt.',
+    '.....tttt...',
+  ],
+  twin: [
+    '...rr....rr.',
+    '..r.....r...',
+    '..r.....r...',
+    '..r.....r...',
+    '..r.....r...',
+    '..r.....r...',
+    '..R.....R...',
+    'RR....RR....',
+  ],
+  hotel: [
+    '....yyyy....',
+    '..nnnnnnnn..',
+    '..nywnnwyn..',
+    '..nnnnnnnn..',
+    '..nywnnwyn..',
+    '..nnnnnnnn..',
+    '..nywNNwyn..',
+    '..nnnNNnnn..',
+    'eeeeeeeeeeee',
+  ],
+  mobius: [
+    '..bbb..ccc..',
+    '.b...bc...c.',
+    'b.....b....c',
+    'b....c.b...c',
+    'b...c...b..c',
+    '.b.c.....b.c',
+    '..ccc.....b.',
+  ],
+  choice: [
+    '.....ww.....',
+    '..y..ww..t..',
+    '..yy.ww.tt..',
+    '...yywwtt...',
+    '....wwww....',
+    '.....ww.....',
+    '.....ww.....',
+    '.....TT.....',
+  ],
+  notebook: [
+    '.NNNNNNNNN..',
+    '.NwwwwwwwN..',
+    'eNwkkkwkwN..',
+    '.NwwwwwwwN..',
+    'eNwkwkkkwN..',
+    '.NwwwwwwwN..',
+    'eNwkkwkwwN..',
+    '.NwwwwwwwN..',
+    '.NNNNNNNNN..',
+  ],
+});
 const SPR = {};
 Object.entries(SPR_DEF).forEach(([k, rows]) => (SPR[k] = makeSprite(rows, ['mascot', 'joker'].includes(k) ? 6 : 4)));
 function hydrateSprites(root = document) {
@@ -949,8 +1055,54 @@ const SONGS = {
     bassP: '0:0 .5:0 1:2 1.5:0 2:1 2.5:0 3:2',
     drums: { kick: 'x.x.x..', snare: '..x...x', hat: 'xxxxxxx', tom: '....xx.', wood: 'x...x..' },
   },
+  round4: {
+    name: 'Epsilon Neighborhood',
+    bpm: 92,
+    beats: 4,
+    swing: 0.24,
+    lead: 'epiano',
+    arp: 'musicbox',
+    pad: 'choir',
+    gain: 0.95,
+    leadV: 0.62,
+    chords: 'Gmaj9 Em9 Cmaj9 D7s Gmaj9 Bm7 Cmaj7 Am9 Em9 Cmaj9 Gmaj9 Dadd9 Am9 Bm7 Cmaj9 D7s',
+    mel: 'B4/1.5 D5/.5 A5/2|G5/1 F#5/.5 E5/1.5 B4/1|E5/1.5 G5/.5 D6/1 B5/1|A5/2 G5/1 -/1|-/1 B4/1 D5/1 F#5/1|A5/1.5 F#5/.5 D5/2|E5/1 G5/1 B5/1.5 A5/.5|C6/2 B5/2|G5/1.5 F#5/.5 E5/1 B4/1|D5/3 E5/1|B4/1 D5/1 G5/1 A5/1|F#5/2 E5/1 D5/1|C5/1 E5/1 A5/1 B5/1|D6/1.5 B5/.5 F#5/2|E5/1 D5/1 B4/1 C5/1|D5/2 -/2',
+    arpP: '0 2 4 3',
+    bassP: '0:0 1.5:1 2.5:0',
+    drums: { kick: 'x.....x.', rim: '..x...x.', brush: 'x.o.x.o.', tick: '....x...' },
+  },
+  round5: {
+    name: 'Odd Function',
+    bpm: 112,
+    beats: 5,
+    lead: 'kalimba',
+    arp: 'pluck',
+    pad: 'warm',
+    gain: 0.95,
+    leadV: 0.66,
+    chords: 'Dm9 Dm9 G7 G7 Dm9 Fmaj7 Em7 Am7 Bbmaj7 Cadd9 Dm9 Dm9 Gm9 Am7 Bbmaj9 A7s',
+    mel: 'D5/1 F5/1 A5/1.5 E5/1.5|-/1 C5/1 D5/1 E5/1 A4/1|B4/1.5 D5/1.5 F5/1 G5/1|F5/1 E5/1 D5/1 -/2|D5/1 F5/1 A5/1.5 C6/1.5|A5/2 E5/1 C5/2|B4/1 E5/1 G5/1.5 D5/1.5|C5/1.5 E5/1.5 A5/2|D6/1.5 A5/1.5 F5/2|E5/1 G5/1 C6/1 D6/2|A5/3 F5/1 E5/1|D5/3 -/2|Bb4/1 D5/1 F5/1 A5/2|G5/1.5 E5/1.5 C5/2|D5/1 F5/1 A5/1 C6/1 D6/1|E6/1.5 D6/1.5 A5/2',
+    arpP: '0 2 3 1 4 3 2 1 3 2',
+    bassP: '0:0 1.5:0 3:2 4:1',
+    drums: { kick: 'x..x..x...', clap: '....x....x', card: 'x.x.x.x.xx', wood: '..x.....x.' },
+  },
+  boss3: {
+    name: 'Singularity',
+    bpm: 144,
+    beats: 4,
+    lead: 'brass',
+    arp: null,
+    comp: 'organ',
+    pad: 'dark',
+    gain: 1,
+    leadV: 0.52,
+    chords: 'Bm Bm C C Bm Bm F#7 F#7 Em Em Bm Bm G A7 F#7 F#7 Gmaj7 A7 Bm Bm C C F#7 F#7',
+    mel: 'B4/.5 B4/.5 D5/1 F#5/2|F5/1 F#5/1 B5/2|C6/1.5 B5/.5 G5/2|E5/1 G5/1 C6/2|B5/.5 F#5/.5 D5/.5 F#5/.5 B5/.5 F#5/.5 D5/.5 F#5/.5|D6/1 C#6/.5 B5/1.5 F#5/1|A#5/2 C#6/2|E6/1 C#6/1 A#5/1 F#5/1|G5/1.5 B5/.5 E6/2|D6/1 B5/1 G5/2|F#5/1.5 B5/.5 D6/2|C#6/1 B5/1 F#5/2|B5/1 D6/1 G6/2|E6/1.5 C#6/.5 A5/2|A#5/1 B5/.5 C#6/1.5 E6/1|F#6/3 -/1|D6/2 B5/1 F#5/1|C#6/2 A5/1 E5/1|D6/.5 B5/.5 F#5/.5 B5/.5 D6/.5 B5/.5 F#5/.5 B5/.5|F#6/1 E6/1 D6/1 B5/1|E6/1.5 C6/.5 G5/2|G6/1 E6/1 C6/2|C#6/1 A#5/1 F#5/1 C#6/1|A#5/2 F#5/2',
+    bassP: '0:0 .5:0 1:0 1.5:2 2:0 2.5:0 3:1 3.5:2',
+    drums: { kick: 'x..x.xx.', snare: '..x...x.', hat: 'xxxxxxxx', tom: '...x...x', wood: 'x.x.....' },
+  },
 };
-const PLAYLIST = { menu: ['menu'], hub: ['hub'], round: ['round1', 'round2', 'round3'], boss: ['boss1', 'boss2'] };
+const PLAYLIST = { menu: ['menu'], hub: ['hub'], round: ['round1', 'round2', 'round3', 'round4', 'round5'], boss: ['boss1', 'boss2', 'boss3'] };
 
 const AU = {
   ctx: null,
@@ -1354,6 +1506,20 @@ function SYNTH() {
       k: 3200,
       vib: 5.6,
       vd: 0.005,
+    },
+    brass: {
+      w: [
+        ['saw', -6, 0.5],
+        ['saw', 7, 0.4],
+        ['saw', 0, 0.22, 2],
+        ['square', 0, 0.14, 0.5],
+      ],
+      a: 0.025,
+      r: 0.12,
+      lp: 1500,
+      k: 3600,
+      vib: 5.2,
+      vd: 0.007,
     },
     reed: {
       w: [
@@ -3450,8 +3616,10 @@ const LevelGenerator = {
   },
   // o: {difficulty, tier, family, tierUp, isBoss, modCount, mods, forceMod, banMods, round, jokerChance, joker, extraJunk, pairs}
   generate(o) {
+    // rolled once per enemy: rolled per attempt, the easy ones would mostly be rejected and rerolled away
+    const drop = this.tierDrop(o);
     for (let i = 0; i < 260; i++) {
-      const d = this.tryGen(o, i);
+      const d = this.tryGen(o, i, i < 200 ? drop : 0);
       if (d) return d;
     }
     return this.generate({ difficulty: 1, round: 1, modCount: 0, isBoss: o.isBoss, mods: o.isBoss ? ['explosive'] : [] });
@@ -3472,15 +3640,24 @@ const LevelGenerator = {
     }
     return mods;
   },
-  tryGen(o, attempt) {
+  // variety below the ceiling: often one tier down, now and then something much easier
+  tierDrop(o) {
+    const top = Math.min(7, this.tierFor(Math.max(1, o.difficulty || 1)) + (o.tierUp || 0)),
+      r = Math.random();
+    if (o.tier || top === 1) return 0;
+    if (!o.isBoss && top > 2 && r < 0.12) return 2 + rnd(top - 2);
+    return r < (o.isBoss ? 0.15 : 0.4) ? 1 : 0;
+  },
+  tryGen(o, attempt, drop = 0) {
     const difficulty = Math.max(1, o.difficulty || 1),
       mods = this.pickMods(o),
       healer = mods.includes('healer'),
       transformer = mods.includes('transformer');
     let tier = Math.min(7, this.tierFor(difficulty) + (o.tierUp || 0));
     if (o.tier) tier = o.tier;
-    else if (tier > 1 && chance(o.isBoss ? 0.15 : 0.35)) tier--; // a little variety below the ceiling
-    const [lo, hi0] = this.hpBand(difficulty);
+    else tier = Math.max(1, tier - drop);
+    const [lo0, hi0] = this.hpBand(difficulty),
+      lo = drop ? lo0 / 2 : lo0; // an easier function may carry a little less HP
     let numPairs = o.pairs || 1 + rnd(2) + Math.floor(Math.min(difficulty, 14) / 4) + (o.isBoss && chance(0.5) ? 1 : 0);
     const target = (lo + hi0) / 2 / Math.max(1, Math.min(3, numPairs));
     let fn = randomFunction({ tier, id: o.family, target });
@@ -3744,6 +3921,50 @@ const RJ = {
     bg2: '#040812',
     desc: "Your next attack's score gain is doubled.",
   },
+  reflect: {
+    name: 'Absolute Value',
+    rarity: 'common',
+    art: 'mirror',
+    cost: 12,
+    uses: 2,
+    bd: '#d6f6ff',
+    bg1: '#12384a',
+    bg2: '#040f16',
+    desc: 'Nothing goes negative. Your next overkill bounces off: instead of dying, the enemy is left with the excess as its HP, at no penalty. Not usable on bosses.',
+  },
+  simpson: {
+    name: "Simpson's Rule",
+    rarity: 'common',
+    art: 'bars',
+    cost: 9,
+    uses: 2,
+    bd: '#d0ffb0',
+    bg1: '#1e3a0c',
+    bg2: '#081204',
+    desc: 'Approximate it (perfectly). For the rest of this level, the console shows the exact damage of any bounds you set. Works on bosses.',
+  },
+  dummy: {
+    name: 'Dummy Variable',
+    rarity: 'common',
+    art: 'swap',
+    cost: 8,
+    uses: 3,
+    bd: '#ffd6b0',
+    bg1: '#44210a',
+    bg2: '#120802',
+    desc: 'Its name never mattered. Select a card first: trade it for two new cards drawn from the values this enemy allows.',
+  },
+  sigma: {
+    name: 'Sigma Notation',
+    rarity: 'common',
+    art: 'sigma',
+    cost: 10,
+    uses: 2,
+    bd: '#ffe0ff',
+    bg1: '#3a1246',
+    bg2: '#100414',
+    desc: 'Sum it all up. +0.15 mult for every card in your hand, up to +2.0.',
+  },
 
   lhopital: {
     name: "L'Hopital's Rule",
@@ -3809,6 +4030,28 @@ const RJ = {
     bg2: '#160f00',
     desc: 'Turn beauty into money. Gain coins right now equal to your mult × 1.618, rounded up, plus 3.',
   },
+  periodic: {
+    name: 'Periodic Function',
+    rarity: 'rare',
+    art: 'loop',
+    cost: 19,
+    uses: 2,
+    bd: '#b0ffe0',
+    bg1: '#0a3a2a',
+    bg2: '#02110c',
+    desc: 'Same values, next period. The cards used by your next attack come straight back to your hand.',
+  },
+  double: {
+    name: 'Double Integral',
+    rarity: 'rare',
+    art: 'twin',
+    cost: 21,
+    uses: 2,
+    bd: '#ffc0b0',
+    bg1: '#4a140a',
+    bg2: '#140502',
+    desc: 'Integrate twice over. Your next attack deals double damage, so aim low: it can overkill.',
+  },
 
   domain: {
     name: 'Domain Expansion',
@@ -3850,6 +4093,26 @@ const RJ = {
     bg2: '#150212',
     desc: 'See through the noise. For the rest of the round the true F(x) and every evaluation are shown, and a perfect pair is highlighted before every attack.',
   },
+  hilbert: {
+    name: "Hilbert's Hotel",
+    rarity: 'epic',
+    art: 'hotel',
+    cost: 34,
+    bd: '#ffe6b0',
+    bg1: '#3a2a5e',
+    bg2: '#0c0818',
+    desc: "There's always room. Up to 3 junk cards in your hand check out, and Joker cards check in.",
+  },
+  mobius: {
+    name: 'Mobius Strip',
+    rarity: 'epic',
+    art: 'mobius',
+    cost: 35,
+    bd: '#b0c8ff',
+    bg1: '#141c66',
+    bg2: '#040620',
+    desc: 'One side, no end. For the rest of the round, the lower-bound card of every attack comes back to your hand.',
+  },
 
   hypothesis: {
     name: 'Riemann Hypothesis',
@@ -3872,6 +4135,28 @@ const RJ = {
     bg1: '#5a3a8a',
     bg2: '#100620',
     desc: 'The most beautiful equation there is. For the rest of the round every modifier is sealed, every killing blow is a Perfect Kill, and all mult you gain is doubled. Bosses included.',
+  },
+  axiom: {
+    name: 'Axiom of Choice',
+    rarity: 'legendary',
+    art: 'choice',
+    cost: 170,
+    gems: 12,
+    bd: '#c8fff4',
+    bg1: '#0a5a50',
+    bg2: '#021815',
+    desc: 'Choose freely. For the rest of the round, every card in your hand is a Joker.',
+  },
+  ramanujan: {
+    name: "Ramanujan's Notebook",
+    rarity: 'legendary',
+    art: 'notebook',
+    cost: 175,
+    gems: 10,
+    bd: '#ffd8a0',
+    bg1: '#5a2e00',
+    bg2: '#180c00',
+    desc: 'Results from nowhere. For the rest of the round, every Perfect Kill pays 3 coins and raises your starting mult by 0.1 for the rest of the run.',
   },
 };
 const RJ_IDS = Object.keys(RJ).sort((a, b) => RARITY_ORDER.indexOf(RJ[a].rarity) - RARITY_ORDER.indexOf(RJ[b].rarity));
@@ -4599,7 +4884,7 @@ function faceHTML(c) {
 }
 function rjCardHTML(id, cls = '', extra = '') {
   const r = RJ[id];
-  return `<div class="rjcard r-${r.rarity} ${cls}" data-rj="${id}" style="--bd:${r.bd};--bg1:${r.bg1};--bg2:${r.bg2};--rc:${RARITY[r.rarity].color}"><div class="rs">ℜ</div><div class="rar"></div><img class="art" src="${SPR[r.art]}"><div class="nm">${r.name.toUpperCase()}</div>${extra}</div>`;
+  return `<div class="rjcard r-${r.rarity} ${cls}" data-rj="${id}" style="--bd:${r.bd};--bg1:${r.bg1};--bg2:${r.bg2};--rc:${RARITY[r.rarity].color}"><div class="rs">ℜ</div><img class="art" src="${SPR[r.art]}"><div class="nm">${r.name.toUpperCase()}</div>${extra}</div>`;
 }
 const rarityTag = (id) => {
   const r = RARITY[RJ[id].rarity];
@@ -4815,6 +5100,11 @@ class Game {
     this.rjUsed = {};
     this.squeezeNext = false;
     this.partsNext = false;
+    this.periodicNext = false;
+    this.doubleNext = false;
+    this.mobiusOn = false;
+    this.axiomOn = false;
+    this.ramaOn = false;
     this.seriesOn = false;
     this.fourierOn = false;
     this.eulerOn = false;
@@ -4824,6 +5114,8 @@ class Game {
     this.boosterActive = false;
     this.wrapOn = false;
     this.epsilonOn = false;
+    this.reflectNext = false;
+    this.simpsonOn = false;
     this.clockStopped = false;
     this.freezeActive = false;
     this.freezeTimer = 0;
@@ -4958,7 +5250,7 @@ class Game {
     this.state = 'idle';
     this.applySettings();
     if (this.settings.mode === 'infinity') this.startInfinity(this.settings.infDiff);
-    else this.beginMainRound(this.makeBlind(1, 'std'));
+    else this.openHub(true);
   }
   openCollection() {
     this.collPageNo = 0;
@@ -5141,6 +5433,7 @@ class Game {
     const show = (Fa, Fb, c1, c2, c3) =>
       `<span style="color:${c1}">${toMixed(Fb).replace('-', '−')}</span> − <span style="color:${c2}">${nice(Fa)}</span> = <b style="color:${c3}">${toMixed(Fb - Fa).replace('-', '−')}</b>`;
     if (real) preview.innerHTML = show(this.fn.anti(a), this.fn.anti(b), '#4aa8ff', '#b36bff', '#fff');
+    else if (this.simpsonOn) preview.innerHTML = `DAMAGE = <b style="color:#d0ffb0">${toMixed(this.fn.area(a, b)).replace('-', '−')}</b>`;
     else if (this.userF) {
       const Fa = this.userF(a),
         Fb = this.userF(b);
@@ -5425,7 +5718,14 @@ class Game {
     if (this.squeezeNext) L.push(['squeeze', '', 0, 0, "SQUEEZE THEOREM|Your next attack can't overkill.", '#b36bff']);
     if (this.partsNext) L.push(['parts', '', 0, 0, 'BY PARTS|Your next score gain is doubled.', '#4aa8ff']);
     if (this.epsilonOn) L.push(['target', '', 0, 0, 'EPSILON-DELTA|Overkills under 15% of max HP count as Perfect Kills this level.', '#ffd23f']);
+    if (this.reflectNext) L.push(['mirror', '', 0, 0, 'ABSOLUTE VALUE|Your next overkill bounces off.', '#d6f6ff']);
+    if (this.simpsonOn) L.push(['bars', '', 0, 0, "SIMPSON'S RULE|The console shows the damage of any bounds this level.", '#d0ffb0']);
+    if (this.periodicNext) L.push(['loop', '', 0, 0, 'PERIODIC FUNCTION|The cards of your next attack come back.', '#b0ffe0']);
+    if (this.doubleNext) L.push(['twin', '', 0, 0, 'DOUBLE INTEGRAL|Your next attack deals double damage.', '#ff8a3d']);
     [
+      ['mobiusOn', 'mobius', 'MOBIUS STRIP|The lower-bound card of every attack comes back.'],
+      ['axiomOn', 'choice', 'AXIOM OF CHOICE|Every card is a Joker.'],
+      ['ramaOn', 'notebook', "RAMANUJAN'S NOTEBOOK|Perfect Kills pay 3 coins and raise your starting mult."],
       ['seriesOn', 'series', 'DIVERGENT SERIES|Triple mult per attack, +1.0 on Perfect Kills.'],
       ['fourierOn', 'waves', 'FOURIER TRANSFORM|F(x) and a perfect pair are always shown.'],
       ['eulerOn', 'euler', "EULER'S IDENTITY|Modifiers sealed, every killing blow is perfect, mult gains doubled."],
@@ -5745,9 +6045,10 @@ Object.assign(Game.prototype, {
             .toUpperCase(),
         this.opt.type === 'boss' ? 'boss' : 'opt',
       );
-      if (this.mod('carePackage')) this.later(1200, () => this.giveItems(2));
     } else if (this.blind && this.blind.kind === 'boss') FX.shake(20, 500);
     this.nextLevel();
+    // after nextLevel: loading a level cancels anything scheduled before it
+    if (this.mod('carePackage')) this.later(1200, () => this.giveItems(2));
   },
   nextLevel() {
     if (this.infinity) return this.nextInfinity();
@@ -5811,6 +6112,7 @@ Object.assign(Game.prototype, {
       this.roundPar += data.par !== undefined ? data.par : levelPar(data);
     }
     this.hand = data.hand.map((c) => ({ id: uid(), value: c.value, isJunk: !!c.isJunk, isJoker: !!c.isJoker }));
+    if (this.axiomOn) this.hand.forEach((c) => Object.assign(c, { value: 'JOKER', isJoker: true, isJunk: false }));
     this.slotA = this.slotB = null;
     this._deal = true;
     ['a', 'b'].forEach((k) => $('slot-' + k).classList.remove('armed'));
@@ -5866,6 +6168,12 @@ Object.assign(Game.prototype, {
       streak: this.streak,
       hand: [...this.hand, this.slotA, this.slotB].filter((c) => !c.isPhantom).map((c) => ({ ...c, value: c.isJoker ? 'JOKER' : c.value })),
     };
+    // Periodic Function returns both cards, Mobius Strip the lower one
+    const back = (this.periodicNext ? [this.slotA, this.slotB] : this.mobiusOn ? [this.slotA] : []).filter((c) => !c.isPhantom);
+    back.forEach((c) => this.hand.push(c.isJoker ? { ...c, value: 'JOKER' } : c));
+    this.periodicNext = false;
+    const times = this.doubleNext ? 2 : 1;
+    this.doubleNext = false;
     this.slotA = this.slotB = null;
     this.hintIds = [];
     this.updateSlotUI();
@@ -5875,7 +6183,7 @@ Object.assign(Game.prototype, {
     AU.fx('integrate');
     this.addMult((this.mod('doubleMult') ? 0.4 : 0.2) * (this.seriesOn ? 3 : 1));
     if (this.mod('toll')) this.loseCoins(1);
-    this.strike(Math.max(0, this.fn.area(a, b)));
+    this.strike(Math.max(0, this.fn.area(a, b)) * times);
   },
   addMult(n) {
     this.mult += n * (this.eulerOn ? 2 : 1);
@@ -5930,15 +6238,28 @@ Object.assign(Game.prototype, {
       }
     }
     this.squeezeNext = false;
+    let bounced = false;
+    if (overkill > 0.01 && this.reflectNext && !healer && !this.isBoss) {
+      this.reflectNext = false;
+      bounced = true;
+      damage = remaining - Math.min(overkill, this.maxHP); // the enemy is left holding the excess
+      overkill = 0;
+    }
     let scoreChange = 0,
       log = '',
       perfect = false,
       isOver = false,
       wrapped = false;
-    spawnFloatingText(`-${toMixed(damage)}`, w, h + 30, 'text-orange-400');
+    if (!bounced) spawnFloatingText(`-${toMixed(damage)}`, w, h + 30, 'text-orange-400');
     if (saved) spawnFloatingText(saved, w, h - 60, 'text-purple-400', 250);
 
-    if (overkill > 0.01 && healer) {
+    if (bounced) {
+      AU.fx('block');
+      FX.shake(18, 250);
+      JUICE.ring(w, h, '#d6f6ff', 1.4);
+      spawnFloatingText('REFLECTED!', w, h - 10, 'text-cyan-400', 100);
+      log = `<span style="color:#d6f6ff">REFLECTED!</span> The enemy is left with ${toMixed(remaining - damage)} HP`;
+    } else if (overkill > 0.01 && healer) {
       // overkilling is how Healers are meant to die: no penalty, half the Perfect Kill bonus
       const bonus = Math.floor(this.maxHP * Math.max(1, this.difficulty) * 0.5);
       scoreChange = Math.floor(remaining) + bonus;
@@ -5984,6 +6305,11 @@ Object.assign(Game.prototype, {
       if (this.mod('snowball')) this.addMult(0.3);
       if (this.seriesOn) this.addMult(1);
       this.streak++;
+      if (this.ramaOn) {
+        this.gainCoins(3, ' NOTEBOOK');
+        if (this.infinity) this.addMult(0.1);
+        else this.startMult = Math.round((this.startMult + 0.1) * 100) / 100;
+      }
       this.bestStreak = Math.max(this.bestStreak, this.streak);
       FX.shake(30, 200);
       FX.pulse(3);
@@ -6170,11 +6496,12 @@ Object.assign(Game.prototype, {
     if (this.mode === 'tutorial' || this.mod('sealed')) return [];
     const can = (id) => (this.infinity ? this.canUseInf(id) : this.rjLeft(id) > 0 && this.gems >= this.rjGems(id)),
       have = this.infinity ? this.owned() : this.equipped;
-    return ['hypothesis', 'cantor', 'trojan', 'rewind', 'taylor', 'lhopital'].filter(
+    return ['hypothesis', 'cantor', 'trojan', 'rewind', 'taylor', 'lhopital', 'dummy', 'axiom'].filter(
       (id) =>
         have.includes(id) &&
         can(id) &&
-        (id !== 'taylor' || n > 0) &&
+        ((id !== 'taylor' && id !== 'dummy') || n > 0) &&
+        (id !== 'axiom' || n > 1) &&
         (id !== 'rewind' || this.snapshot) &&
         (id !== 'lhopital' || (!this.isBoss && this.fn.tier > 1)),
     );
@@ -6968,6 +7295,20 @@ Object.assign(Game.prototype, {
   allCards() {
     return [...this.hand, this.slotA, this.slotB].filter((c) => c && !c.isPhantom);
   },
+  // junk = any value you hold more of than a perfect solution needs
+  junkCards() {
+    const sol = this.findPerfect(),
+      cards = this.allCards().filter((c) => !c.isJoker);
+    if (!sol) return cards.filter((c) => c.isJunk);
+    const need = {},
+      have = {};
+    sol.forEach((p) => {
+      if (!p.jokerA) need[p.a] = (need[p.a] || 0) + 1;
+      if (!p.jokerB) need[p.b] = (need[p.b] || 0) + 1;
+    });
+    cards.forEach((c) => (have[c.value] = (have[c.value] || 0) + 1));
+    return cards.filter((c) => have[c.value] > (need[c.value] || 0));
+  },
   findPerfect() {
     return solvePerfect(this.allCards(), this.formSeq(), this.enemyHP, this.hasMod('armored') ? this.armor : 0);
   },
@@ -7031,20 +7372,7 @@ Object.assign(Game.prototype, {
       yes = (m, c) => [true, m, c];
     switch (id) {
       case 'trash': {
-        const sol = this.findPerfect(),
-          cards = this.allCards().filter((c) => !c.isJoker);
-        let junk;
-        if (sol) {
-          // junk = any value you hold more of than the perfect solution needs
-          const need = {},
-            have = {};
-          sol.forEach((p) => {
-            if (!p.jokerA) need[p.a] = (need[p.a] || 0) + 1;
-            if (!p.jokerB) need[p.b] = (need[p.b] || 0) + 1;
-          });
-          cards.forEach((c) => (have[c.value] = (have[c.value] || 0) + 1));
-          junk = cards.filter((c) => have[c.value] > (need[c.value] || 0));
-        } else junk = cards.filter((c) => c.isJunk);
+        const junk = this.junkCards();
         const victim = junk.length ? pick(junk) : null;
         if (!victim || this.allCards().length <= 2) return no('NO JUNK CARDS!');
         this.hand = this.hand.filter((c) => c !== victim);
@@ -7158,6 +7486,7 @@ Object.assign(Game.prototype, {
     return shuffle(hand);
   },
   dealHand(hand) {
+    if (this.axiomOn) hand.forEach((c) => Object.assign(c, { value: 'JOKER', isJoker: true, isJunk: false }));
     this.hand = hand;
     this.slotA = this.slotB = null;
     this.selectedId = null;
@@ -7449,6 +7778,83 @@ Object.assign(Game.prototype, {
         this.resolveKill(true);
         return true;
       }
+      case 'reflect':
+        if (this.isBoss) return "CAN'T REFLECT A BOSS";
+        if (this.hasMod('healer')) return 'HEALERS HAVE NO OVERKILL PENALTY';
+        if (this.reflectNext) return 'ALREADY ACTIVE';
+        this.reflectNext = true;
+        say('THE NEXT OVERKILL BOUNCES', 'text-cyan-400');
+        return true;
+      case 'simpson':
+        if (this.showsF) return 'THE CONSOLE ALREADY SHOWS IT';
+        if (this.simpsonOn) return 'ALREADY ACTIVE';
+        this.simpsonOn = true;
+        this.updatePreview();
+        say('DAMAGE REVEALED', 'text-emerald-400');
+        return true;
+      case 'dummy': {
+        const c = this.selectedCard();
+        if (!c) return 'SELECT A CARD FIRST';
+        if (this.hand.length >= 29) return 'YOUR HAND IS FULL';
+        const fresh = () => ({ id: uid(), value: pick(this.fn.dom), isJunk: true, isJoker: false });
+        this.hand.splice(this.hand.indexOf(c), 1, fresh(), fresh());
+        this.selectedId = null;
+        this.hintIds = [];
+        ['a', 'b'].forEach((s) => $('slot-' + s).classList.remove('armed'));
+        this.renderHand();
+        say('ONE OUT, TWO IN', 'text-amber-400');
+        return true;
+      }
+      case 'sigma': {
+        const n = Math.min(2, Math.round(this.allCards().length * 15) / 100);
+        if (!n) return 'NO CARDS TO SUM';
+        this.addMult(n);
+        this.updateGlobalUI();
+        say(`SUM = +${n.toFixed(2)} MULT`, 'text-purple-400');
+        return true;
+      }
+      case 'periodic':
+        if (this.periodicNext) return 'ALREADY ACTIVE';
+        this.periodicNext = true;
+        say('THESE CARDS WILL RETURN', 'text-teal-300');
+        return true;
+      case 'double':
+        if (this.doubleNext) return 'ALREADY ACTIVE';
+        this.doubleNext = true;
+        say('NEXT ATTACK x2 DAMAGE', 'text-rose-400');
+        return true;
+      case 'hilbert': {
+        const junk = shuffle(this.junkCards().filter((c) => this.hand.includes(c))).slice(0, 3);
+        if (!junk.length) return 'NO JUNK IN YOUR HAND';
+        junk.forEach((c) => Object.assign(c, { value: 'JOKER', isJoker: true, isJunk: false }));
+        this.marks.forEach((m) => junk.some((c) => m.ids.includes(c.id)) && (m.dmg = {}));
+        this.hintIds = [];
+        this.renderHand();
+        say(`${junk.length} JOKER${junk.length > 1 ? 'S' : ''} CHECKED IN`, 'text-yellow-300');
+        return true;
+      }
+      case 'mobius':
+        if (this.mobiusOn) return 'ALREADY TWISTED';
+        this.mobiusOn = true;
+        this.span.mobiusOn = INF_SPAN;
+        say('THE LOWER BOUND LOOPS', 'text-sky-400');
+        return true;
+      case 'axiom':
+        if (this.axiomOn) return 'ALREADY CHOSEN';
+        this.axiomOn = true;
+        this.span.axiomOn = INF_SPAN;
+        this.chooseFreely();
+        FX.shake(30, 600);
+        confetti(x, y, ['#c8fff4', '#ffd23f', '#2ee6c0'], 60);
+        banner('AXIOM OF CHOICE', 'EVERY CARD IS A JOKER', 'gold');
+        return true;
+      case 'ramanujan':
+        if (this.ramaOn) return 'THE NOTEBOOK IS OPEN';
+        this.ramaOn = true;
+        this.span.ramaOn = INF_SPAN;
+        confetti(x, y, ['#ffd8a0', '#ffd23f', '#fff4d6'], 60);
+        banner("THE NOTEBOOK OPENS", 'PERFECT KILLS COMPOUND', 'gold');
+        return true;
       case 'euler':
         if (this.eulerOn) return 'ALREADY BEAUTIFUL';
         this.eulerOn = true;
@@ -7463,6 +7869,13 @@ Object.assign(Game.prototype, {
         return true;
     }
     return 'UNKNOWN';
+  },
+  // Axiom of Choice: every card still held becomes a Joker
+  chooseFreely() {
+    this.hand.forEach((c) => Object.assign(c, { value: 'JOKER', isJoker: true, isJunk: false }));
+    this.hintIds = [];
+    this.marks.forEach((m) => (m.dmg = {}));
+    this.renderHand();
   },
   collapseDomain() {
     this.domainActive = false;
@@ -9806,6 +10219,26 @@ const TOP = { x: 250, y: 160 },
   HUBL = { x: 8, y: 400 },
   RIGHT = { x: 940, y: 200 };
 
+// a copy of the game's plain data. Functions, class instances (CalcFn) and DOM nodes are shared, not copied.
+const tutClone = (v, seen = new Map()) => {
+  if (!v || typeof v !== 'object') return v;
+  if (seen.has(v)) return seen.get(v);
+  let out;
+  if (Array.isArray(v)) {
+    seen.set(v, (out = []));
+    v.forEach((x) => out.push(tutClone(x, seen)));
+  } else if (v instanceof Set) {
+    seen.set(v, (out = new Set()));
+    v.forEach((x) => out.add(tutClone(x, seen)));
+  } else if (Object.getPrototypeOf(v) === Object.prototype) {
+    seen.set(v, (out = {}));
+    Object.keys(v).forEach((k) => (out[k] = tutClone(v[k], seen)));
+  } else return v;
+  return out;
+};
+// engine state that going back a step must leave alone
+const TUT_KEEP = ['token', 'canvas', 'ctx', 'settings', 'drag', 'last', 'inAir', 'cheats', 'discovered', 'build', '_dev', '_scale', '_tipEl', '_dragClick'];
+
 const TUT = {
   active: false,
   i: 0,
@@ -10238,9 +10671,61 @@ const TUT = {
     this.active = true;
     game.setScene('game');
     this.moved = null;
+    this.history = [];
     this.go(0);
   },
-  go(i) {
+  // how things stood when a step began, so BACK can return to it
+  snapshot() {
+    const data = {};
+    Object.keys(game).forEach((k) => TUT_KEEP.includes(k) || (data[k] = game[k]));
+    return {
+      data: tutClone(data),
+      lv: this._lv,
+      log: $('message-log').innerHTML,
+      ribbon: $('tutorial-msg').innerText,
+      touring: $('status-win').classList.contains('touring'),
+      calc: !$('calc-win').classList.contains('hidden'),
+    };
+  },
+  back() {
+    const snap = this.i > 0 && this.history[this.i - 1];
+    if (!this.active || !snap) return;
+    AU.fx('tab');
+    game.dragCancel();
+    game.token++; // drops whatever the current step had scheduled
+    game.closeOverlays();
+    game.inAir.clear();
+    const scene = snap.data.scene;
+    Object.assign(game, tutClone(snap.data));
+    this._lv = snap.lv;
+    $('tutorial-msg').innerText = snap.ribbon;
+    $('status-win').classList.toggle('touring', snap.touring);
+    game.setScene(scene);
+    const sd = $('score-display');
+    sd._anim = (sd._anim || 0) + 1;
+    sd.innerText = game.displayRoundScore;
+    $('domain-fx').classList.toggle('on', game.domainActive);
+    $('calc-win').classList.toggle('hidden', !(snap.calc && scene === 'game'));
+    if (scene === 'hub') game.hubPane(game.hubOpenPane || 'rounds');
+    else if (game.fn) {
+      game.renderEnemy();
+      game.updateHPUI();
+      game.updateSlotUI();
+      game.renderHand();
+      game.renderCalc(true);
+      game.renderFx();
+      $('fog').classList.toggle('hidden', !game.mod('fog'));
+      $('timer-display').innerText = Math.ceil(game.levelTimer) + ' sec';
+    }
+    game.updateGlobalUI();
+    game.renderStatus();
+    game.renderPowerups();
+    $('message-log').innerHTML = snap.log;
+    this.go(this.i - 1, true);
+  },
+  go(i, returning) {
+    // the snapshot is taken before this step's level and setup run, so both run again after BACK
+    if (!returning) this.history[i] = this.snapshot();
     this.i = i;
     const s = this.cur();
     document.querySelectorAll('.tut-glow').forEach((e) => e.classList.remove('tut-glow'));
@@ -10266,6 +10751,7 @@ const TUT = {
     $('tut-body').innerHTML = typeof s.body === 'function' ? s.body() : s.body;
     this.speak();
     $('tut-wait').innerText = s.wait ? s.waitText || '' : '';
+    $('tut-back').classList.toggle('hidden', !i);
     $('tut-next').classList.toggle('hidden', !!s.wait);
     $('tut-skipstep').classList.toggle('hidden', !s.wait);
     $('tut-next').innerText = i === this.steps.length - 1 ? 'FINISH' : 'NEXT';
