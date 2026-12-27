@@ -263,7 +263,7 @@
 
           <!-- ===== HUB ===== -->
           <div id="hub-win" class="win sc-hub">
-            <div class="win-title"><span id="hub-title">ROUND SELECT</span><span id="hub-coins"></span></div>
+            <div class="win-title"><span id="hub-title">ROUND SELECT</span><button class="pbtn sm green hidden" id="build-btn" onclick="game.openBuilder()">LEVEL BUILDER</button><span id="hub-coins"></span></div>
             <div class="win-body">
               <div id="pane-rounds" class="pane open">
                 <div class="tab" onclick="game.hubPane('rounds')"><img data-spr="flag" /><span>BLINDS</span></div>
@@ -352,6 +352,12 @@
               <div class="win-body" style="padding: 18px" id="settings-body"></div>
             </div>
           </div>
+          <div id="builder-modal" class="screen modal hidden">
+            <div class="win" style="width: 1180px">
+              <div class="win-title"><span>LEVEL BUILDER</span><button class="ibtn" onclick="game.closeBuilder()">X</button></div>
+              <div class="win-body" style="padding: 14px" id="builder-body"></div>
+            </div>
+          </div>
           <div id="confirm-modal" class="screen modal hidden" onclick="if (event.target === this) game.cancelAbort();">
             <div class="win" role="alertdialog" aria-labelledby="confirm-title" aria-describedby="confirm-text">
               <div class="win-title"><span id="confirm-title">ABORT RUN?</span></div>
@@ -402,6 +408,7 @@
           <div id="banner-layer"></div>
           <div id="vfx"></div>
           <div id="dev-badge" class="hidden">DEV MODE</div>
+          <pre id="dev-readout" class="hidden"></pre>
         </div>
         <div id="crt">
           <div id="crt-scan"></div>

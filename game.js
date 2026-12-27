@@ -3631,8 +3631,8 @@ const clashes = (list, id, table) => table.some((p) => p.includes(id) && list.so
 
 // ---------- items (one-time power-ups) ----------
 const ITEMS = {
-  trash: { name: 'Trash Can', label: 'Trash', art: 'trash', cost: 2, desc: 'Remove 1 junk card, from a bound first.' },
-  hint: { name: 'Quick Hint', label: 'Hint', art: 'bulb', cost: 3, desc: 'Highlight a perfect pair. Can only be used once per level.' },
+  trash: { name: 'Trash Can', label: 'Trash', art: 'trash', cost: 2, desc: 'Remove 1 random junk card, from your hand or a bound.' },
+  hint: { name: 'Quick Hint', label: 'Hint', art: 'bulb', cost: 5, desc: 'Highlight a perfect pair. Can only be used once per level.' },
   freeze: { name: 'Freeze Clock', label: 'Freeze', art: 'snow', cost: 4, desc: 'Stop time for 15 sec.' },
   brainpower: { name: 'Brainpower', label: 'Brain', art: 'brain', cost: 5, desc: 'Show evaluation and antiderivatives for 25 sec.' },
   booster: { name: 'Score Boost', label: 'Boost', art: 'bolt', cost: 6, desc: 'Triple score on Perfect Kill.' },
@@ -4715,6 +4715,7 @@ class Game {
     this.collPageNo = 0;
     this.token = 0;
     this._dev = false;
+    this.cheats = Object.fromEntries(CHEATS.map(([k, , on]) => [k, on]));
     this.freshRun('menu');
     this.canvas = $('graph-canvas');
     this.ctx = this.canvas.getContext('2d');
@@ -4935,7 +4936,7 @@ class Game {
     );
   }
   closeOverlays() {
-    ['cashout', 'game-over-screen', 'confirm-modal', 'numpad-modal', 'joker-modal', 'trojan-modal', 'rj-zoom', 'settings-modal', 'picker', 'rj-table'].forEach((id) =>
+    ['cashout', 'game-over-screen', 'confirm-modal', 'numpad-modal', 'joker-modal', 'trojan-modal', 'rj-zoom', 'settings-modal', 'picker', 'rj-table', 'builder-modal'].forEach((id) =>
       $(id).classList.add('hidden'),
     );
     this.audioMood();
@@ -5007,20 +5008,22 @@ class Game {
         go();
       });
     } else if (cur) {
-      if (k === 'a') this.slotA = null;
-      else this.slotB = null;
+      if (!this.unloadHorse()) {
+        if (k === 'a') this.slotA = null;
+        else this.slotB = null;
+      }
       this.returnToHand(cur, slotEl);
       this.updateSlotUI();
       this.renderHand();
     } else AU.fx('deselect');
   }
   // put a card that was in a bound back into the hand, with a flight that cannot be confused by other renders
-  returnToHand(c, slotEl) {
+  returnToHand(c, slotEl, pose) {
     AU.fx('slotOut');
     if (c.isPhantom) return;
     const back = c.isJoker ? { ...c, value: 'JOKER' } : c;
     if (!this.cardById(back.id)) this.hand.push(back);
-    const from = JUICE.poseOf(slotEl),
+    const from = pose || JUICE.poseOf(slotEl),
       tok = this.token;
     this.inAir.add(back.id);
     this.renderHand();
@@ -5064,6 +5067,8 @@ class Game {
     this.renderHand();
   }
   fillSlot(k, card) {
+    const held = k === 'a' ? this.slotA : this.slotB;
+    if (held && held.isPhantom) this.unloadHorse();
     const prev = k === 'a' ? this.slotA : this.slotB,
       el = $('slot-' + k);
     this.hand = this.hand.filter((c) => c.id !== card.id);
@@ -5319,6 +5324,7 @@ class Game {
     const paused = !$('settings-modal').classList.contains('hidden') || (window.TUT && TUT.pausesTimers());
     if (this.scene === 'game' && this.state === 'play' && !paused) this.tick(dt);
     if (this.scene === 'game' && !$('graph-win').classList.contains('collapsed') && this.fn) this.renderGraph();
+    this.devReadout(dt);
   }
   tick(dt) {
     let fx = false;
@@ -5347,7 +5353,7 @@ class Game {
       $('message-log').innerHTML = `<span style="color:#f0c8ff">DOMAIN EXPANSION</span> collapses in ${Math.ceil(Math.max(0, this.domainTimer))} sec`;
       if (this.domainTimer <= 0) this.collapseDomain();
     }
-    const stopped = this.clocksStopped;
+    const stopped = this.clocksStopped || this.cheat('noClock');
     $('timer-container').classList.toggle('frozen', stopped);
     if (fx) this.renderFx(true);
     if (this.hasMod('timed') || (this.emods.includes('timed') && this.levelTimer > 0)) {
@@ -5838,6 +5844,15 @@ Object.assign(Game.prototype, {
       b = parseInt(this.slotB.value);
     if (a >= b) return;
     if (this.mode === 'tutorial' && TUT.cur().noAttack) return AU.fx('deny');
+    if (this.horseLoaded()) {
+      // coins may have been spent since the horse was loaded
+      if (this.infinity && this.coins < this.infCost('trojan')) {
+        this.unloadHorse();
+        this.updateSlotUI();
+        return (AU.fx('deny'), this.itemMsg('NOT ENOUGH COINS', 'text-rose-400'));
+      }
+      this.finishRJ('trojan'); // before the snapshot, so Rewind doesn't refund it
+    }
     this.snapshot = {
       enemyHP: this.enemyHP,
       roundScore: this.roundScore,
@@ -6111,7 +6126,7 @@ Object.assign(Game.prototype, {
   },
   // optional rounds: returns the reason the trial is lost right now, or null
   trialFail({ alive, dead, perfect, timedOut, exploded }) {
-    if (!this.opt || this.mode === 'tutorial') return null;
+    if (!this.opt || this.mode === 'tutorial' || this.cheat('god')) return null;
     const o = this.opt,
       last = this.levelInRound >= this.levelsPerRound;
     const missed = (dead && !perfect) || timedOut || exploded;
@@ -6229,6 +6244,7 @@ Object.assign(Game.prototype, {
     });
   },
   triggerGameOver(reason) {
+    if (this.cheat('god')) return this.godSave(reason);
     this.state = 'over';
     this.token++;
     this.clearLevelEffects();
@@ -6256,14 +6272,14 @@ Object.assign(Game.prototype, {
   },
   // skip tokens: jump past a regular enemy (dev mode may skip anything)
   canSkip() {
-    return this.dev || (this.skips > 0 && !this.isBoss);
+    return (this.cheat('skips') || this.skips > 0) && (this.cheat('bossSkip') || !this.isBoss);
   },
   useSkip() {
     if (this.state !== 'play' || !this.canSkip()) return;
-    if (!this.dev) this.skips--;
+    if (!this.cheat('skips')) this.skips--;
     this.state = 'resolving';
     const lv = this.level;
-    if (!this.dev) {
+    if (!this.cheat('skips')) {
       this.roundWorth -= lv.worth !== undefined ? lv.worth : levelWorth(lv);
       this.roundPar -= lv.par !== undefined ? lv.par : levelPar(lv);
     }
@@ -6290,9 +6306,9 @@ Object.assign(Game.prototype, {
     this.state = 'idle';
     this.token++;
     if (this.opt) {
-      if (this.wins('score') && this.roundScore < this.opt.scoreTarget)
+      if (this.wins('score') && !this.cheat('god') && this.roundScore < this.opt.scoreTarget)
         return this.failOptional(`Round score ${this.roundScore} was below ${this.opt.scoreTarget}`);
-      if (this.wins('multTarget') && this.mult < this.opt.multTarget - 0.001)
+      if (this.wins('multTarget') && !this.cheat('god') && this.mult < this.opt.multTarget - 0.001)
         return this.failOptional(`Mult x${this.mult.toFixed(1)} was below x${this.opt.multTarget.toFixed(1)}`);
       this.opt.status = 'won';
       return this.showCashout('opt');
@@ -6300,6 +6316,7 @@ Object.assign(Game.prototype, {
     this.showCashout('main');
   },
   failOptional(reason) {
+    if (this.cheat('god')) return this.godSave(reason);
     this.state = 'idle';
     this.token++;
     if (this.opt) this.opt.status = 'failed';
@@ -6396,6 +6413,7 @@ Object.assign(Game.prototype, {
     if (which === 'shop' && !$('pane-shop').dataset.was) AU.fx('tab');
     $('pane-shop').dataset.was = which === 'shop' ? 1 : '';
     $('hub-title').innerText = which === 'shop' ? 'THE SHOP' : 'ROUND SELECT';
+    $('build-btn').classList.toggle('hidden', !(this.dev && which === 'rounds' && this.mode !== 'tutorial' && !this.infinity));
     if (which === 'shop') {
       this.renderShop();
       this.emit('shopOpen');
@@ -6524,7 +6542,13 @@ Object.assign(Game.prototype, {
       o.data.push(lv);
     }
     if (type === 'boss') o.bossTypes = [...o.data[0].mods];
-    const pairs = o.data.reduce((s, l) => s + l.pairs, 0),
+    this.priceTrial(o, r);
+    return o;
+  },
+  // targets and rewards, worked out from the levels the trial will actually play
+  priceTrial(o, r) {
+    const type = o.type,
+      pairs = o.data.reduce((s, l) => s + l.pairs, 0),
       par = o.data.reduce((s, l) => s + l.par, 0);
     o.scoreTarget = Math.max(50, Math.floor((par * 0.8) / 10) * 10);
     o.attackLimit = pairs + (type === 'boss' ? 0 : 1);
@@ -6533,7 +6557,6 @@ Object.assign(Game.prototype, {
     const bad = o.mods.filter((m) => GAME_MODS[m].bad).length;
     o.reward = Math.round((4 + 2 * o.wins.length + 2 * bad + Math.floor(r / 2) + (type === 'boss' ? 5 : 0) + o.levels) * this.diff.coins);
     o.gems = { classic: 1, mental: 2, boss: 3 }[type] + (bad >= 2 ? 1 : 0);
-    return o;
   },
   wins2: (o, w) => o.wins.includes(w),
 });
@@ -6630,6 +6653,7 @@ Object.assign(Game.prototype, {
     $('pane-rounds').className = 'pane shut';
     $('pane-shop').className = 'pane open';
     $('hub-title').innerText = 'THE SHOP';
+    $('build-btn').classList.add('hidden');
     this.renderShop();
     this.renderStatus();
     this.updateGlobalUI();
@@ -6648,14 +6672,14 @@ Object.assign(Game.prototype, {
 
   // ---------- paying for Riemann's Jokers ----------
   infCost(id) {
-    return this.dev ? 0 : RARITY[RJ[id].rarity].inf;
+    return this.cheat('money') ? 0 : RARITY[RJ[id].rarity].inf;
   },
   canUseInf(id) {
-    return this.dev || (!this.rjLevelUsed && this.coins >= this.infCost(id));
+    return (this.cheat('jokerUses') || !this.rjLevelUsed) && (this.cheat('money') || this.coins >= this.infCost(id));
   },
   openRJTable() {
     if (!this.infinity || this.scene !== 'game' || this.state !== 'play') return;
-    if (this.rjLevelUsed && !this.dev) {
+    if (this.rjLevelUsed && !this.cheat('jokerUses')) {
       AU.fx('deny');
       return this.itemMsg('ONCE PER LEVEL!', 'text-slate-400');
     }
@@ -6718,19 +6742,19 @@ const makeSafe = (f) => {
 Object.assign(Game.prototype, {
   // ------------------------------------------------------------ shop
   owned() {
-    return this.dev ? RJ_IDS : this.ownedRJ;
+    return this.cheat('allJokers') ? RJ_IDS : this.ownedRJ;
   },
   unownedRJ() {
     return RJ_IDS.filter((id) => !this.ownedRJ.includes(id));
   },
   count(k) {
-    return this.dev ? Infinity : this.inventory[k];
+    return this.cheat('items') ? Infinity : this.inventory[k];
   },
   consume(k) {
-    if (!this.dev) this.inventory[k]--;
+    if (!this.cheat('items')) this.inventory[k]--;
   },
   canAfford(cost, cur = 'coins') {
-    return this.dev || this[cur] >= cost;
+    return this.cheat('money') || this[cur] >= cost;
   },
   spend(cost, cur = 'coins') {
     if (!this.canAfford(cost, cur)) {
@@ -6738,7 +6762,7 @@ Object.assign(Game.prototype, {
       spawnFloatingText(`NOT ENOUGH ${cur.toUpperCase()}`, ...centerOf('status-win'), 'text-rose-400');
       return false;
     }
-    if (!this.dev) {
+    if (!this.cheat('money')) {
       this[cur] -= cost;
       const [x, y] = centerOf('status-win');
       spawnFloatingText(`-${cost}`, x, y, 'text-rose-400');
@@ -6780,7 +6804,7 @@ Object.assign(Game.prototype, {
   },
   // what is on the shelves right now. Dev mode always offers every pack.
   packsInStock() {
-    return this.dev ? Object.keys(PACKS).filter((id) => !(this.infinity && id === 'geode')) : this.stock.packs;
+    return this.cheat('allPacks') ? Object.keys(PACKS).filter((id) => !(this.infinity && id === 'geode')) : this.stock.packs;
   },
   jokersInStock() {
     return [...this.stock.rj, ...(this.legend && !this.ownedRJ.includes(this.legend) ? [this.legend] : [])];
@@ -6820,7 +6844,7 @@ Object.assign(Game.prototype, {
     }
     if (!this.spend(p.cost)) return;
     AU.fx('pack');
-    if (!this.dev) this.stock.packs = this.stock.packs.filter((x) => x !== id);
+    if (!this.cheat('allPacks')) this.stock.packs = this.stock.packs.filter((x) => x !== id);
     banner(p.name.toUpperCase(), 'BOOSTER OPENED', 'toast');
     p.open(this);
     this.afterBuy();
@@ -7008,22 +7032,20 @@ Object.assign(Game.prototype, {
     switch (id) {
       case 'trash': {
         const sol = this.findPerfect(),
-          inBounds = [this.slotA, this.slotB].filter((c) => c && !c.isPhantom);
-        // a card sitting in a bound goes first: that is the one the player is looking at
-        const order = [...inBounds, ...[...this.hand].sort((x, y) => y.isJunk - x.isJunk)].filter((c) => !c.isJoker);
-        let victim;
+          cards = this.allCards().filter((c) => !c.isJoker);
+        let junk;
         if (sol) {
-          const need = {};
+          // junk = any value you hold more of than the perfect solution needs
+          const need = {},
+            have = {};
           sol.forEach((p) => {
             if (!p.jokerA) need[p.a] = (need[p.a] || 0) + 1;
             if (!p.jokerB) need[p.b] = (need[p.b] || 0) + 1;
           });
-          const have = {};
-          this.allCards().forEach((c) => {
-            if (!c.isJoker) have[c.value] = (have[c.value] || 0) + 1;
-          });
-          victim = order.find((c) => (have[c.value] || 0) > (need[c.value] || 0));
-        } else victim = order.find((c) => c.isJunk);
+          cards.forEach((c) => (have[c.value] = (have[c.value] || 0) + 1));
+          junk = cards.filter((c) => have[c.value] > (need[c.value] || 0));
+        } else junk = cards.filter((c) => c.isJunk);
+        const victim = junk.length ? pick(junk) : null;
         if (!victim || this.allCards().length <= 2) return no('NO JUNK CARDS!');
         this.hand = this.hand.filter((c) => c !== victim);
         this.hintIds = this.hintIds.filter((x) => x !== victim.id);
@@ -7149,10 +7171,10 @@ Object.assign(Game.prototype, {
   // ------------------------------------------------------------ Riemann's Jokers
   // plays left this round, and whether the gem price of a legendary can be paid
   rjLeft(id) {
-    return this.dev ? Infinity : rjUses(id) - (this.rjUsed[id] || 0);
+    return this.cheat('jokerUses') ? Infinity : rjUses(id) - (this.rjUsed[id] || 0);
   },
   rjGems(id) {
-    return this.infinity || this.dev ? 0 : RJ[id].gems || 0;
+    return this.infinity || this.cheat('money') ? 0 : RJ[id].gems || 0;
   },
   openRJ(id) {
     if (this.scene !== 'game' || this.state !== 'play' || (!this.infinity && this.rjLeft(id) <= 0)) return;
@@ -7160,10 +7182,12 @@ Object.assign(Game.prototype, {
     if (this.infinity && !this.canUseInf(id))
       return (AU.fx('deny'), this.itemMsg(this.rjLevelUsed ? 'ONCE PER LEVEL!' : 'NOT ENOUGH COINS', 'text-slate-400'));
     if (this.mod('sealed')) return (AU.fx('deny'), this.itemMsg('CARDS ARE SEALED!', 'text-slate-400'));
+    if (this.infinity && id !== 'trojan' && this.horseLoaded() && !this.cheat('jokerUses'))
+      return (AU.fx('deny'), this.itemMsg('UNLOAD THE HORSE FIRST!', 'text-slate-400'));
     $('rj-zoom-card').innerHTML = rjCardHTML(
       id,
       'rjbig',
-      `<div class="ds"${rjDesc(id).length > 150 ? ' style="font-size:17px;top:58%"' : ''}>${rjDesc(id)}</div><div class="play">${this.infinity ? `PAY ${this.infCost(id)} COINS AND PLAY` : this.rjGems(id) ? `PAY ${this.rjGems(id)} GEMS AND PLAY` : rjUses(id) > 1 && !this.dev ? `CLICK TO PLAY · ${this.rjLeft(id)} LEFT` : 'CLICK TO PLAY'}</div>`,
+      `<div class="ds"${rjDesc(id).length > 150 ? ' style="font-size:17px;top:58%"' : ''}>${rjDesc(id)}</div><div class="play">${this.infinity ? `PAY ${this.infCost(id)} COINS AND PLAY` : this.rjGems(id) ? `PAY ${this.rjGems(id)} GEMS AND PLAY` : rjUses(id) > 1 && !this.cheat('jokerUses') ? `CLICK TO PLAY · ${this.rjLeft(id)} LEFT` : 'CLICK TO PLAY'}</div>`,
     );
     $('rj-zoom-card').firstChild.onclick = () => this.playRJ(id);
     $('rj-zoom').classList.remove('hidden', 'closing');
@@ -7193,10 +7217,10 @@ Object.assign(Game.prototype, {
   },
   finishRJ(id) {
     if (this.infinity) {
-      if (!this.dev) {
-        const c = this.infCost(id);
+      const c = this.infCost(id);
+      if (!this.cheat('jokerUses')) this.rjLevelUsed = true;
+      if (c) {
         this.coins -= c;
-        this.rjLevelUsed = true;
         spawnFloatingText(`-${c}`, ...centerOf('status-win'), 'text-rose-400');
         this.updateGlobalUI();
       }
@@ -7263,7 +7287,7 @@ Object.assign(Game.prototype, {
         this.renderStatus();
         if (kill) {
           this.enemyHP = 0;
-          this.resolveKill(false);
+          this.resolveKill(true); // counts as an exact kill, for trials and thieves
         }
         return true;
       }
@@ -7479,7 +7503,19 @@ Object.assign(Game.prototype, {
     this.renderHand();
     this.updateSlotUI();
     banner('TROJAN HORSE', `BOUNDS SET TO ${a} → ${b}`, 'toast');
-    this.finishRJ('trojan');
+    this.closeRJ();
+    this.emit('horseLoaded'); // the Joker is only spent once these bounds are integrated
+  },
+  horseLoaded() {
+    return !!((this.slotA && this.slotA.isPhantom) || (this.slotB && this.slotB.isPhantom));
+  },
+  // the two bounds came out of the horse together, so they leave together
+  unloadHorse() {
+    if (!this.horseLoaded()) return false;
+    if (this.slotA && this.slotA.isPhantom) this.slotA = null;
+    if (this.slotB && this.slotB.isPhantom) this.slotB = null;
+    spawnFloatingText('HORSE UNLOADED', ...centerOf('console-win'), 'text-yellow-300');
+    return true;
   },
 });
 
@@ -7493,6 +7529,28 @@ Object.defineProperty(Game.prototype, 'dev', {
     return this._dev === true;
   },
 });
+// every cheat has its own switch in Options: [key, label, on by default]
+const CHEATS = [
+  ['money', 'Infinite coins & gems', true],
+  ['items', 'Infinite items', true],
+  ['skips', 'Infinite skips', true],
+  ['bossSkip', 'Skip works on bosses', true],
+  ['jokerUses', 'Infinite Joker uses', true],
+  ['allJokers', 'All Jokers unlocked', true],
+  ['allPacks', 'All booster packs on sale', true],
+  ['god', "Can't lose (restarts level)", false],
+  ['noClock', 'Clocks never run', false],
+  ['readout', 'Debug readout', false],
+];
+const escHTML = (s) => String(s).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+const DEV_ERRORS = [];
+const devError = (m) => {
+  DEV_ERRORS.push(String(m));
+  if (DEV_ERRORS.length > 8) DEV_ERRORS.shift();
+};
+window.addEventListener('error', (e) => devError(`${e.message} @ ${(e.filename || '').split('/').pop()}:${e.lineno}`));
+window.addEventListener('unhandledrejection', (e) => devError((e.reason && e.reason.stack) || e.reason));
+
 Object.defineProperty(Game.prototype, 'devMode', {
   get() {
     return this._dev === true;
@@ -7501,12 +7559,17 @@ Object.defineProperty(Game.prototype, 'devMode', {
     this._dev = v === true;
     if (!this._dev) this.equipped = this.equipped.filter((id) => this.ownedRJ.includes(id));
     $('dev-badge').classList.toggle('hidden', !this._dev);
+    if (!this._dev) {
+      $('dev-readout').classList.add('hidden');
+      $('builder-modal').classList.add('hidden');
+    }
     this.refreshAll();
+    if (!$('settings-modal').classList.contains('hidden')) this.renderSettings();
     if (this._dev)
       console.log(
         '%cDEV MODE ON',
         'color:#3ddc84;font-weight:bold',
-        "\nInfinite coins, gems, skips and items. Every Riemann's Joker is unlocked and reusable, every booster pack is always for sale. SKIP works on bosses.\n" +
+        "\nOptions has a DEV column with a switch for each cheat, a few actions and the debug readout. The round hub has a LEVEL BUILDER.\n" +
           'Extras:\n  game.devTools.equip("domain", "epsilon")\n  game.devTools.round(10)                       jump to the hub before round 10\n' +
           '  game.devTools.enemy({tier: 7, mods: ["armored", "phantom"], boss: true})\n  game.devTools.enemy({family: "quintic"})      families: ' +
           ALL_GENS.map((f) => f.id).join(' ') +
@@ -7587,6 +7650,311 @@ Object.defineProperty(Game.prototype, 'devTools', {
         return s ? s.map((p) => `${p.a} -> ${p.b} (${toMixed(p.dmg)})`) : 'no perfect solution';
       },
     };
+  },
+});
+
+/* ---------- the DEV column in Options, the debug readout and the level builder ---------- */
+const DEV_ACTIONS = [
+  ['kill', 'Perfect Kill', 'game'],
+  ['load', 'Load a winning pair', 'game'],
+  ['redeal', 'New hand', 'game'],
+  ['joker', '+1 Joker card', 'game'],
+  ['restart', 'Restart level', 'game'],
+  ['winRound', 'Win the round', 'round'],
+  ['resetRJ', 'Reset Joker uses', 'run'],
+  ['mult', '+1 mult', 'run'],
+  ['hub', 'Go to round hub', 'any'],
+  ['builder', 'Level builder', 'any'],
+  ['report', 'Copy bug report', 'any'],
+];
+const BUILD_DEFAULT = () => ({
+  levels: 1,
+  tier: 1,
+  family: '',
+  boss: false,
+  pairs: 0,
+  junk: 0,
+  joker: false,
+  mods: [],
+  wins: [],
+  game: [],
+  timer: '',
+  scoreTarget: '',
+  timeLimit: '',
+  attackLimit: '',
+  multTarget: '',
+});
+
+Object.assign(Game.prototype, {
+  cheat(k) {
+    return this._dev === true && !!this.cheats[k];
+  },
+  setCheat(k) {
+    this.cheats[k] = !this.cheats[k];
+    if (k === 'allJokers' && !this.cheats[k]) this.equipped = this.equipped.filter((id) => this.ownedRJ.includes(id));
+    AU.fx(this.cheats[k] ? 'toggleOn' : 'toggleOff');
+    if (k === 'readout') this.devReadout(1);
+    this.refreshAll();
+    this.renderSettings();
+  },
+  // god mode: the thing that would have ended the run restarts the level instead
+  godSave(reason) {
+    banner('CAN\'T LOSE', String(reason).toUpperCase(), 'toast');
+    this.state = 'resolving';
+    this.later(700, () => this.loadData(this.level, true));
+  },
+  devColumn() {
+    const playing = this.scene === 'game' && this.state === 'play',
+      can = { game: playing, round: playing && !this.infinity, run: this.inRun(), any: this.mode !== 'tutorial' };
+    return (
+      `<div class="dev-h">DEV TOOLS</div>` +
+      CHEATS.map(
+        ([k, n]) =>
+          `<div class="dev-row"><span>${n}</span><button class="tgl ${this.cheats[k] ? 'on' : ''}" data-cheat="${k}" aria-label="${n}" onclick="game.setCheat('${k}')"><i></i></button></div>`,
+      ).join('') +
+      `<div class="dev-acts">${DEV_ACTIONS.map(
+        ([k, n, when]) => `<button data-act="${k}" ${can[when] ? '' : 'disabled'} onclick="game.devAct('${k}')">${n}</button>`,
+      ).join('')}</div>` +
+      (DEV_ERRORS.length ? `<div class="dev-err">${DEV_ERRORS.length} JS error(s). Last: ${escHTML(DEV_ERRORS[DEV_ERRORS.length - 1])}</div>` : '')
+    );
+  },
+  devAct(k) {
+    if (!this.dev) return;
+    if (k === 'report') return this.devReport();
+    this.toggleSettings();
+    switch (k) {
+      case 'kill':
+        this.enemyHP = 0;
+        this.resolveKill(true);
+        break;
+      case 'load': {
+        const s = this.findPerfect();
+        if (!s) return this.itemMsg('NO PERFECT SOLUTION', 'text-slate-400');
+        this.unloadHorse();
+        ['a', 'b'].forEach((b) => {
+          const c = b === 'a' ? this.slotA : this.slotB;
+          if (c) this.hand.push(c.isJoker ? { ...c, value: 'JOKER' } : c);
+        });
+        this.slotA = this.slotB = null;
+        const p = s[0];
+        [
+          ['a', p.a, p.jokerA],
+          ['b', p.b, p.jokerB],
+        ].forEach(([b, v, joker]) => {
+          const c = this.hand.find((x) => (joker ? x.isJoker : !x.isJoker && x.value === v));
+          if (c) this.fillSlot(b, joker ? { ...c, value: v, isJoker: true } : c);
+        });
+        break;
+      }
+      case 'redeal': {
+        const h = this.newHand();
+        if (h) this.dealHand(h);
+        break;
+      }
+      case 'joker':
+        this.hand.push({ id: uid(), value: 'JOKER', isJoker: true, isJunk: false });
+        this.renderHand();
+        break;
+      case 'restart':
+        this.loadData(this.level, true);
+        break;
+      case 'winRound':
+        this.levelInRound = this.levelsPerRound + 1;
+        this.endRound();
+        break;
+      case 'resetRJ':
+        this.rjUsed = {};
+        this.rjLevelUsed = false;
+        this.renderPowerups();
+        break;
+      case 'mult':
+        this.addMult(1);
+        this.updateGlobalUI();
+        break;
+      case 'hub':
+        this.devTools.round(Math.max(1, this.round));
+        break;
+      case 'builder':
+        if (this.scene !== 'hub' || this.infinity) this.devTools.round(Math.max(1, this.round));
+        this.hubPane('rounds');
+        this.openBuilder();
+        break;
+    }
+  },
+  devState() {
+    const sol = this.scene === 'game' && this.fn ? this.findPerfect() : null;
+    return {
+      scene: this.scene,
+      mode: this.infinity ? 'infinity' : this.mode,
+      state: this.state,
+      round: this.round,
+      level: `${this.levelInRound}/${this.levelsPerRound}`,
+      f: this.fn && this.fn.src,
+      F: this.fn && this.fn.Fsrc,
+      hp: `${toMixed(this.enemyHP)} of ${toMixed(this.maxHP)}`,
+      mods: this.emods.join(' ') || '-',
+      armor: this.armor,
+      trial: this.opt ? `${this.opt.wins.join(' ')} | ${this.opt.mods.join(' ')}` : '-',
+      score: `${this.roundScore} (par ${this.roundPar})`,
+      mult: +this.mult.toFixed(2),
+      attacks: this.attacks,
+      timer: Math.ceil(this.levelTimer),
+      hand: this.hand.map((c) => (c.isJoker ? 'J' : c.value)).join(' '),
+      solution: sol ? sol.map((p) => `${p.a}>${p.b}`).join('  ') : '-',
+    };
+  },
+  devReadout(dt) {
+    if (!this.cheat('readout')) {
+      if (this._dev) $('dev-readout').classList.add('hidden');
+      return;
+    }
+    if ((this._devT = (this._devT || 0) + dt) < 0.25) return;
+    this._devT = 0;
+    const el = $('dev-readout');
+    el.classList.remove('hidden');
+    el.textContent =
+      Object.entries(this.devState())
+        .map(([k, v]) => `${k}: ${v}`)
+        .join('\n') + (DEV_ERRORS.length ? `\nERROR: ${DEV_ERRORS[DEV_ERRORS.length - 1]}` : '');
+  },
+  devReport() {
+    const text = JSON.stringify({ ...this.devState(), cheats: this.cheats, settings: this.settings, errors: DEV_ERRORS }, null, 2);
+    const done = () => banner('BUG REPORT', 'COPIED TO CLIPBOARD', 'toast'),
+      fail = () => {
+        console.log(text);
+        banner('BUG REPORT', 'PRINTED TO THE CONSOLE', 'toast');
+      };
+    if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, fail);
+    else fail();
+  },
+
+  // ---------- level builder ----------
+  openBuilder() {
+    if (!this.dev) return;
+    this.build = this.build || BUILD_DEFAULT();
+    this.renderBuilder();
+    $('builder-modal').classList.remove('hidden');
+    AU.fx('open');
+  },
+  closeBuilder() {
+    $('builder-modal').classList.add('hidden');
+    this.hideTip();
+    AU.fx('close');
+  },
+  resetBuilder() {
+    this.build = BUILD_DEFAULT();
+    this.renderBuilder();
+  },
+  buildSet(k, v) {
+    this.build[k] = v;
+    this.renderBuilder();
+  },
+  buildPick(list, id) {
+    const L = this.build[list],
+      i = L.indexOf(id);
+    if (i >= 0) L.splice(i, 1);
+    else L.push(id);
+    AU.fx(i >= 0 ? 'toggleOff' : 'toggleOn');
+    this.renderBuilder();
+  },
+  renderBuilder() {
+    const B = this.build,
+      opt = (v, label, cur) => `<option value="${v}" ${String(cur) === String(v) ? 'selected' : ''}>${label}</option>`,
+      sel = (k, label, list, num) =>
+        `<label><span>${label}</span><select onchange="game.buildSet('${k}', ${num ? '+this.value' : 'this.value'})">${list.map(([v, n]) => opt(v, n, B[k])).join('')}</select></label>`,
+      field = (k, label) =>
+        `<label><span>${label}</span><input type="number" min="0" step="any" placeholder="auto" value="${B[k]}" onchange="game.build['${k}'] = this.value"></label>`,
+      check = (k, label) =>
+        `<label><span>${label}</span><button class="tgl ${B[k] ? 'on' : ''}" aria-label="${label}" onclick="game.buildSet('${k}', ${!B[k]})"><i></i></button></label>`,
+      chips = (list, ids, name, tip) =>
+        `<div class="chips">${ids
+          .map(
+            (id) =>
+              `<button class="${B[list].includes(id) ? 'on' : ''}" data-pick="${list}:${id}" data-tip="${escHTML(name(id))}|${escHTML(tip(id))}" onclick="game.buildPick('${list}','${id}')">${name(id)}</button>`,
+          )
+          .join('')}</div>`,
+      range = (from, to, zero) => Array.from({ length: to - from + 1 }, (_, i) => [from + i, from + i === 0 && zero ? zero : from + i]),
+      winName = (w) => WINCONS[w].name || (w === 'boss_explosive' ? 'Exact boss kill' : 'Beat boss clock'),
+      sample = { scoreTarget: 'N', timeLimit: 'N', attackLimit: 'N', multTarget: 2 };
+    $('builder-body').innerHTML = `<div class="build-cols">
+      <div class="build-col"><h5>LEVEL</h5>
+        ${sel('levels', 'Levels', range(1, 8), true)}
+        ${sel('tier', 'Tier', range(1, 7), true)}
+        ${sel('family', 'Family', [['', 'Any in tier'], ...ALL_GENS.map((f) => [f.id, `${f.id} (tier ${f.tier})`])])}
+        ${sel('pairs', 'Perfect pairs', range(0, 5, 'auto'), true)}
+        ${sel('junk', 'Extra junk', range(0, 8), true)}
+        ${check('boss', 'Boss level')}
+        ${check('joker', 'Joker in hand')}
+        ${field('timer', 'Enemy clock (sec)')}</div>
+      <div class="build-col"><h5>ENEMY MODIFIERS</h5>
+        ${chips('mods', MOD_IDS, (m) => ENEMY_MODS[m].name, (m) => ENEMY_MODS[m].desc)}
+        <h5>WIN CONDITIONS</h5>
+        ${chips('wins', Object.keys(WINCONS), winName, (w) => WINCONS[w].text(sample))}
+        ${field('scoreTarget', 'Score target')}${field('timeLimit', 'Round time (sec)')}${field('attackLimit', 'Attack limit')}${field('multTarget', 'Mult target')}</div>
+      <div class="build-col"><h5>GAME MODIFIERS</h5>
+        ${chips('game', Object.keys(GAME_MODS), (m) => GAME_MODS[m].name, (m) => GAME_MODS[m].desc)}</div></div>
+      <div class="build-note">Modifiers that contradict each other are dropped. A boss with no modifier picked is Explosive. Win conditions or game modifiers make it an optional round.</div>
+      <div class="build-btns"><button class="pbtn grey sm" onclick="game.resetBuilder()">RESET</button><button class="pbtn green" id="build-go" onclick="game.startBuild()">START ROUND</button></div>`;
+  },
+  startBuild() {
+    if (!this.dev || !this.build) return;
+    const B = this.build,
+      has = (m) => B.game.includes(m),
+      fam = B.family && ALL_GENS.find((f) => f.id === B.family),
+      tier = Math.min(7, (fam ? fam.tier : B.tier) + (has('evolved') ? 1 : 0)),
+      difficulty = Math.max(1, Math.round((tier - 1) * 1.7 + 1)),
+      round = Math.max(1, this.round),
+      data = [],
+      dropped = new Set();
+    for (let i = 0; i < B.levels; i++) {
+      let mods = [...B.mods];
+      if (!mods.length && has('infested')) mods = [pick(MOD_IDS.filter((m) => m !== 'explosive'))];
+      const lv = LevelGenerator.generate({
+        tier: fam ? undefined : tier,
+        family: B.family || undefined,
+        difficulty,
+        round: Math.max(round, 2),
+        isBoss: B.boss,
+        mods: B.boss && !mods.length ? null : mods,
+        pairs: B.pairs,
+        joker: B.joker || has('wild'),
+        jokerChance: this.jokerChance,
+        extraJunk: B.junk + (has('heavyJunk') ? 3 : 0),
+      });
+      mods.filter((m) => !lv.mods.includes(m)).forEach((m) => dropped.add(ENEMY_MODS[m].name));
+      if (+B.timer > 0) lv.timer = +B.timer;
+      lv.worth = B.boss ? levelWorth(lv) * 4 : levelWorth(lv);
+      lv.par = levelPar(lv);
+      data.push(lv);
+    }
+    let o = null;
+    if (B.wins.length || B.game.length) {
+      o = {
+        type: B.boss ? 'boss' : 'classic',
+        difficulty,
+        mods: [...B.game],
+        wins: [...B.wins],
+        bossTypes: B.boss ? [...data[0].mods] : [],
+        status: null,
+        flags: {},
+        timeLimit: 0,
+        levels: data.length,
+        name: 'Custom Trial',
+        data,
+      };
+      this.priceTrial(o, round);
+      ['scoreTarget', 'timeLimit', 'attackLimit', 'multTarget'].forEach((k) => {
+        if (B[k] !== '' && +B[k] >= 0) o[k] = +B[k];
+      });
+    }
+    $('builder-modal').classList.add('hidden');
+    this.closeOverlays();
+    this.token++;
+    this.round = round;
+    this.opt = o;
+    this.blind = { n: round, kind: B.boss ? 'boss' : 'std', coinMult: 1 };
+    this.startRound(data);
+    if (dropped.size) this.later(1400, () => banner('DROPPED', [...dropped].join(' · ').toUpperCase(), 'toast'));
   },
 });
 
@@ -7682,10 +8050,10 @@ Object.assign(Game.prototype, {
       box = $('rj-slots');
     if (this.infinity) {
       const n = this.owned().length,
-        can = play && !(this.rjLevelUsed && !this.dev) && n;
+        can = play && !(this.rjLevelUsed && !this.cheat('jokerUses')) && n;
       $('rj-eq-count').innerText = `${n} OWNED`;
       box.className = 'pay';
-      box.innerHTML = `<button class="pbtn sm purple ${can ? 'ready' : ''}" id="inf-rj" onclick="game.openRJTable()"><img src="${SPR.rpack}">${this.rjLevelUsed && !this.dev ? 'USED THIS LEVEL' : 'PLAY A JOKER'}</button><button class="pbtn sm gold" id="inf-shop" onclick="game.openInfShop()"><img src="${SPR.shopbag}">OPEN SHOP</button>`;
+      box.innerHTML = `<button class="pbtn sm purple ${can ? 'ready' : ''}" id="inf-rj" onclick="game.openRJTable()"><img src="${SPR.rpack}">${this.rjLevelUsed && !this.cheat('jokerUses') ? 'USED THIS LEVEL' : 'PLAY A JOKER'}</button><button class="pbtn sm gold" id="inf-shop" onclick="game.openInfShop()"><img src="${SPR.shopbag}">OPEN SHOP</button>`;
       box.querySelectorAll('button').forEach((b) => {
         b.disabled = !play;
       });
@@ -7706,7 +8074,7 @@ Object.assign(Game.prototype, {
         ? ''
         : this.rjGems(id)
           ? `<span class="rjn gem"><img src="${SPR.gem}">${this.rjGems(id)}</span>`
-          : rjUses(id) > 1 && !this.dev
+          : rjUses(id) > 1 && !this.cheat('jokerUses')
             ? `<span class="rjn">×${Math.max(0, this.rjLeft(id))}</span>`
             : '';
     box.innerHTML =
@@ -7794,8 +8162,8 @@ Object.assign(Game.prototype, {
     }
     const dg = String(this.roundScore).length;
     scoreEl.style.fontSize = dg > 7 ? '15px' : dg > 6 ? '19px' : '';
-    const coins = this.dev ? INF : this.coins,
-      gems = this.dev ? INF : this.gems;
+    const coins = this.cheat('money') ? INF : this.coins,
+      gems = this.cheat('money') ? INF : this.gems;
     $('coins-display').innerHTML = coins;
     $('gems-display').innerHTML = gems;
     $('mult-display').innerText = this.mult.toFixed(1);
@@ -7811,9 +8179,9 @@ Object.assign(Game.prototype, {
     ld.style.color = this.isBoss ? '#ff4c5b' : '#fff';
     $('hub-coins').innerHTML =
       `<span style="display:flex;align-items:center;gap:6px"><img src="${SPR.coin}" style="width:14px">${coins}${this.infinity ? `<button class="pbtn sm red" style="margin-left:12px" onclick="game.closeInfShop()">BACK TO LEVEL ${this.levelInRound}</button>` : `<img src="${SPR.gem}" style="width:14px;margin-left:8px"><span style="color:var(--teal)">${gems}</span>`}</span>`;
-    $('skip-btn').classList.toggle('hidden', this.infinity || !(this.dev || this.skips > 0));
+    $('skip-btn').classList.toggle('hidden', this.infinity || !(this.cheat('skips') || this.skips > 0));
     $('skip-btn').disabled = !this.canSkip();
-    $('skip-count').innerHTML = 'x' + (this.dev ? INF : this.skips);
+    $('skip-count').innerHTML = 'x' + (this.cheat('skips') ? INF : this.skips);
     $('thief-val').innerText = `HOLDS ${this.stolen}`;
   },
   updateHPUI(allowNegative = false) {
@@ -7877,8 +8245,8 @@ Object.assign(Game.prototype, {
       return;
     }
     const h = $('st-hub'),
-      coins = this.dev ? INF : this.coins,
-      gems = this.dev ? INF : this.gems,
+      coins = this.cheat('money') ? INF : this.coins,
+      gems = this.cheat('money') ? INF : this.gems,
       row = (k, v, c = '#fff') => `<div class="st-row">${k}<b style="color:${c}">${v}</b></div>`;
     if (this.hubOpenPane === 'shop') {
       // hovering an upgrade shows the text of the pack it came from
@@ -7890,7 +8258,7 @@ Object.assign(Game.prototype, {
         );
       }).filter(Boolean);
       h.innerHTML = `<div class="purse" style="margin:2px 0 10px"><div class="coinbox" style="font-size:15px;padding:11px 3px"><img src="${SPR.coin}">${coins}</div><div class="coinbox gembox" style="font-size:15px;padding:11px 3px"><img src="${SPR.gem}">${gems}</div></div>
-        ${this.infinity ? row('Restock in', `${INF_RESTOCK - ((this.levelInRound - 1) % INF_RESTOCK)} lv`) : row('Skips', this.dev ? INF : this.skips, 'var(--teal)')}${row('Jokers owned', `${this.owned().length}/${RJ_IDS.length}`)}
+        ${this.infinity ? row('Restock in', `${INF_RESTOCK - ((this.levelInRound - 1) % INF_RESTOCK)} lv`) : row('Skips', this.cheat('skips') ? INF : this.skips, 'var(--teal)')}${row('Jokers owned', `${this.owned().length}/${RJ_IDS.length}`)}
         <div class="lbl" style="margin:8px 0 6px">RUN UPGRADES</div><div class="uplist">${up.join('') || '<div class="st-note">None yet. Booster packs give permanent upgrades.</div>'}</div>`;
     } else {
       const next = this.round + 1,
@@ -7898,7 +8266,7 @@ Object.assign(Game.prototype, {
       h.innerHTML = `<div class="st-big">${this.round ? 'ROUND ' + this.round + '<br><span style="color:#3ddc84">CLEARED</span>' : 'RUN START'}</div>
         ${row('Next round', next)}${row('Boss', toBoss ? 'in ' + toBoss : 'NEXT!', toBoss ? '#fff' : '#ff4c5b')}${row('Optional left', this.opts.filter((o) => !o.status).length)}
         <div class="purse" style="margin:2px 0 8px"><div class="coinbox"><img src="${SPR.coin}">${coins}</div><div class="coinbox gembox"><img src="${SPR.gem}">${gems}</div></div>
-        ${row('Skips', this.dev ? INF : this.skips, 'var(--teal)')}<div class="st-note">Open the shop tab on the right to spend coins and gems.</div>`;
+        ${row('Skips', this.cheat('skips') ? INF : this.skips, 'var(--teal)')}<div class="st-note">Open the shop tab on the right to spend coins and gems.</div>`;
     }
   },
 
@@ -7974,7 +8342,7 @@ Object.assign(Game.prototype, {
       return `<div class="shopcard"><div class="own">x${inf(this.count(id))}</div><img src="${SPR[d.art]}"><b>${d.name.toUpperCase()}</b><p>${d.desc}</p>
       <button class="pbtn gold sm" ${dis(d.cost)} data-quiet onclick="game.buyItem('${id}')">${price(d.cost)}</button></div>`;
     }).join('');
-    const skip = `<div class="pack skiprow" id="shop-skip"><img class="pi" src="${SPR.skip}"><div class="grow"><b>SKIP TOKEN</b><p>Jump past a regular enemy. You have ${this.dev ? INF : this.skips}.</p></div>
+    const skip = `<div class="pack skiprow" id="shop-skip"><img class="pi" src="${SPR.skip}"><div class="grow"><b>SKIP TOKEN</b><p>Jump past a regular enemy. You have ${this.cheat('skips') ? INF : this.skips}.</p></div>
       <button class="pbtn teal sm" ${dis(SKIP_COST, 'gems')} data-quiet onclick="game.buySkip()">${price(SKIP_COST, 'gems')}</button></div>`;
     const packs =
       this.packsInStock()
@@ -8013,7 +8381,7 @@ Object.assign(Game.prototype, {
       st2 = sm ? sm.scrollTop : 0;
     $('hub-shop').innerHTML = `<div class="shopgrid"><div class="shopmain">
         <div class="h2">SUPPLY SHOP<small>Items are always in stock.</small></div><div id="shop-items">${items}</div>
-        <div class="packs" id="shop-packs"><div class="h2" style="font-size:11px">BOOSTER PACKS<small>${this.dev ? 'dev mode: every pack, always' : this.infinity ? `restocked every ${INF_RESTOCK} levels` : 'new ones after every main round'}</small></div><div class="packgrid packs2">${packs}</div></div>
+        <div class="packs" id="shop-packs"><div class="h2" style="font-size:11px">BOOSTER PACKS<small>${this.cheat('allPacks') ? 'dev mode: every pack, always' : this.infinity ? `restocked every ${INF_RESTOCK} levels` : 'new ones after every main round'}</small></div><div class="packgrid packs2">${packs}</div></div>
         ${this.infinity ? '' : `<div class="packs gemshop" id="shop-gems"><div class="h2" style="font-size:11px;color:var(--teal)"><img src="${SPR.gem}">GEM COUNTER<small>paid in gems, always in stock</small></div><div class="packgrid">${skip}${slot}</div></div>`}</div>
       <div class="shoprj"><div class="h2" style="font-size:10px;color:#e7c8ff">RIEMANN'S JOKERS</div>${offers}
         <div class="h2" style="font-size:8px;color:#e7c8ff;margin-top:16px">YOUR JOKERS ${this.infinity ? '' : `(${this.equipped.length}/${this.rjSlots} EQUIPPED)`}</div>${owned}</div></div>`;
@@ -8045,7 +8413,7 @@ Object.assign(Game.prototype, {
       })
       .join('');
     this.renderModes();
-    $('btn-coll').innerHTML = `COLLECTION <span style="color:#0c3a32">${this.dev ? RJ_IDS.length : this.discovered.size}/${RJ_IDS.length}</span>`;
+    $('btn-coll').innerHTML = `COLLECTION <span style="color:#0c3a32">${this.cheat('allJokers') ? RJ_IDS.length : this.discovered.size}/${RJ_IDS.length}</span>`;
   },
   // the game mode picker under the main buttons
   renderModes() {
@@ -8090,7 +8458,7 @@ Object.assign(Game.prototype, {
   renderCollection() {
     const pages = Math.ceil(RJ_IDS.length / COLL_PER_PAGE),
       p = this.collPageNo,
-      found = (id) => this.dev || this.discovered.has(id);
+      found = (id) => this.cheat('allJokers') || this.discovered.has(id);
     $('coll-count').innerText = `${RJ_IDS.filter(found).length}/${RJ_IDS.length}`;
     $('coll-page').innerText = `PAGE ${p + 1}/${pages}`;
     $('coll-grid').innerHTML = RJ_IDS.slice(p * COLL_PER_PAGE, (p + 1) * COLL_PER_PAGE)
@@ -8154,7 +8522,8 @@ Object.assign(Game.prototype, {
       `<div class="set-row"><div><b>${n.toUpperCase()}</b></div><div class="vol"><input type="range" min="0" max="100" step="5" value="${S[k]}" style="--v:${S[k]}%" aria-label="${n}" oninput="game.setVolume('${k}',this)"><span id="vol-${k}">${S[k]}</span></div></div>`;
     const full = !!(document.fullscreenElement || document.webkitFullscreenElement),
       canFull = !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
-    $('settings-body').innerHTML =
+    $('settings-modal').classList.toggle('dev', this.dev);
+    const main =
       `<div class="diffbox"><div class="lbl">DIFFICULTY</div><div class="seg">${DIFF_IDS.map((id) => {
         const off = this.diffLocked(id);
         return `<button class="${S.difficulty === id ? 'on' : ''}" style="--sc:${DIFFICULTY[id].color}" data-diff="${id}" ${off ? 'disabled' : ''} onclick="game.setDifficulty('${id}')">${off ? `<img src="${SPR.lock}">` : ''}${DIFFICULTY[id].name.toUpperCase()}</button>`;
@@ -8182,6 +8551,7 @@ Object.assign(Game.prototype, {
       (this.inRun()
         ? `<button class="pbtn red" style="width:100%;margin-top:2px" onclick="${this.mode === 'tutorial' ? 'game.toMenu()' : 'game.askAbort()'}">${this.mode === 'tutorial' ? 'LEAVE THE TUTORIAL' : 'ABORT RUN'}</button>`
         : '');
+    $('settings-body').innerHTML = this.dev ? `<div class="set-wrap"><div>${main}</div><div class="set-dev">${this.devColumn()}</div></div>` : main;
   },
   // the confirmation sits over Options, so the clocks stay paused while the player decides
   askAbort() {
@@ -8758,10 +9128,19 @@ Object.assign(Game.prototype, {
     document.addEventListener('pointerdown', (e) => {
       if (e.button !== 0 || !e.isPrimary) return;
       this.dragCancel(); // a release we never heard about
+      if (this.scene !== 'game' || this.state === 'over') return;
       const el = underPointer(e.clientX, e.clientY),
-        card = el && el.closest('#hand-container .card');
-      if (!card || card.classList.contains('discard') || card.classList.contains('flying') || this.scene !== 'game' || this.state === 'over') return;
-      this.drag = { id: card.dataset.id, el: card, pid: e.pointerId, x0: e.clientX, y0: e.clientY, on: false, tilt: 0 };
+        card = el && el.closest('#hand-container .card'),
+        slot = el && el.closest('#slot-a.filled, #slot-b.filled');
+      let src = null;
+      if (card && !card.classList.contains('discard') && !card.classList.contains('flying')) src = { id: card.dataset.id, el: card };
+      else if (slot) {
+        const from = slot.id === 'slot-a' ? 'a' : 'b',
+          held = from === 'a' ? this.slotA : this.slotB;
+        if (held) src = { id: held.id, el: slot, from };
+      }
+      if (!src) return;
+      this.drag = { ...src, pid: e.pointerId, x0: e.clientX, y0: e.clientY, on: false, tilt: 0 };
     });
     window.addEventListener('pointermove', (e) => this.dragMove(e));
     window.addEventListener('pointerup', (e) => this.dragEnd(e));
@@ -8787,7 +9166,7 @@ Object.assign(Game.prototype, {
     const d = this.drag;
     if (!d || e.pointerId !== d.pid) return;
     if (!(e.buttons & 1)) return this.dragCancel();
-    const card = this.cardById(d.id);
+    const card = this.dragCard(d);
     if (!card || this.scene !== 'game') return this.dragCancel();
     const [x, y] = pointerApp(e.clientX, e.clientY);
     if (!d.on) {
@@ -8808,6 +9187,33 @@ Object.assign(Game.prototype, {
     d.y = y;
     d.ghost.style.transform = `translate(${x - 46}px,${y - 64}px) rotate(${d.tilt.toFixed(1)}deg) scale(1.12)`;
     this.dragOver(this.slotAt(x, y));
+  },
+  // the card being dragged, if it is still where the drag picked it up
+  dragCard(d) {
+    if (!d.from) return this.cardById(d.id);
+    const c = d.from === 'a' ? this.slotA : this.slotB;
+    return c && c.id === d.id ? c : null;
+  },
+  // a card dragged out of a bound: onto the other bound it moves or swaps, anywhere else it goes home
+  dropFromSlot(d, card, k) {
+    if (k === d.from || (k && card.isPhantom)) return;
+    const pose = { x: d.x, y: d.y, s: 1.12, r: d.tilt };
+    if (!k) {
+      if (!this.unloadHorse()) {
+        if (d.from === 'a') this.slotA = null;
+        else this.slotB = null;
+      }
+      this.returnToHand(card, $('slot-' + d.from), pose);
+    } else {
+      const other = k === 'a' ? this.slotA : this.slotB;
+      if (other && other.isPhantom) return;
+      if (k === 'a') [this.slotA, this.slotB] = [card, other];
+      else [this.slotB, this.slotA] = [card, other];
+      AU.fx('slotIn', +card.value);
+    }
+    this.updateSlotUI();
+    this.renderHand();
+    if (k) this.emit('slot', { k, value: card.value });
   },
   slotAt(x, y) {
     return (
@@ -8839,7 +9245,7 @@ Object.assign(Game.prototype, {
     const d = this.drag;
     if (!d) return;
     this.dragClear();
-    if (d.on) this.dragHome(d);
+    if (d.on && !d.from) this.dragHome(d);
   },
   dragHome(d) {
     const card = this.cardById(d.id);
@@ -8867,8 +9273,12 @@ Object.assign(Game.prototype, {
       this._dragClick = false;
     }, 0);
     const k = this.slotAt(...pointerApp(e.clientX, e.clientY)),
-      card = this.cardById(d.id);
+      card = this.dragCard(d);
     this.dragClear();
+    if (d.from) {
+      if (card && this.state !== 'over' && this.scene === 'game') this.dropFromSlot(d, card, k);
+      return;
+    }
     if (!k || !card || this.state === 'over' || this.scene !== 'game') return this.dragHome(d);
     this.selectedId = null;
     ['a', 'b'].forEach((s) => $('slot-' + s).classList.remove('armed'));
@@ -9256,7 +9666,7 @@ const CURSOR = {
     if (!el) return 'arrow';
     const c = (s) => el.closest(s);
     if (c('button:disabled,.item.off,.rjcard.used,.jpick.no,input:disabled')) return 'no';
-    if (c('.slot')) return game.selectedId ? 'drop' : c('.slot.filled') ? 'hand' : 'target';
+    if (c('.slot')) return game.selectedId ? 'drop' : c('.slot.filled') ? 'grab' : 'target';
     if (c('#hand-container .card')) return 'grab';
     if (c('input[type=range]')) return 'leftright';
     if (c('button,.tab,.pk,.coll-item,.jpick,.rjbig,#menu-fan .card,.rjslot .rjcard')) return 'hand';
@@ -9405,7 +9815,7 @@ const TUT = {
       level: 'l1',
       title: 'Welcome to Integreat!',
       ribbon: 'Tutorial: the basics',
-      body: "I'm Riemann, your guide. Integreat is a roguelike where you beat enemies with <b>definite integrals</b>. I'll walk you through everything: fighting, scoring, the calculator, items, enemy modifiers, Riemann's Jokers, blinds, optional rounds and the shop.",
+      body: "I'm Riemann, your guide. Integreat is a roguelike where you beat enemies with <b>definite integrals</b>. I'll walk you through everything: fighting, scoring, the calculator, items, enemy modifiers, Riemann's Jokers, blinds, optional rounds and the shop. If I'm ever in your way, <b>drag</b> me somewhere else.",
     },
     {
       pos: MID,
@@ -9462,7 +9872,7 @@ const TUT = {
       pos: TOP,
       target: ['#score-box'],
       title: 'Overkill penalty',
-      body: "Overkills still kill, but they <b>cost score</b> instead of earning it, and the more you overshoot, the more you lose. A Perfect Kill is <b>always</b> possible with the cards you're dealt, so it's worth working out.",
+      body: "Overkills still kill, but they <b>cost score</b> instead of earning it, and the more you overshoot, the more you lose. A Perfect Kill is <b>always</b> possible with the cards you're dealt, and may require multiple attacks to achieve, so it's worth working out. Perfect kills only need <b>exactly 0 HP</b> with no overkill, so two or more attacks count even if they aren't the Perfect Pairs.",
     },
     {
       pos: MID,
@@ -9621,7 +10031,7 @@ const TUT = {
           ['healer', 'regains health'],
           ['transformer', 'changes function'],
         ]
-          .map(([m, t]) => `<span style="display:flex;gap:6px;align-items:center;margin-top:5px">${modBadge(m)} ${t}</span>`)
+          .map(([m, t]) => `<span style="display:flex;gap:6px;align-items:center;margin-top:5px">${modBadge(m)}<span style="flex:1;min-width:0">${t}</span></span>`)
           .join('')}<span style="display:block;margin-top:7px">Hover a badge in a fight to read the details.</span>`,
     },
     {
@@ -9671,7 +10081,7 @@ const TUT = {
       title: "Riemann's Jokers",
       ribbon: "Tutorial: Riemann's Jokers",
       body: "These dark cards are <b>Riemann's Jokers</b>: powerful effects with a limited number of uses each round (weaker cards get two or three, strong ones one), two equipped at a time to begin with. They come in <b>Common, Rare, Epic</b> and, very rarely, <b>Legendary</b>, which also cost <b>gems</b> every time you play them. No pair in this hand reaches 21 HP, so click <b>Trojan Horse</b>, click the big card to play it, and set <b>a = 2, b = 5</b>.",
-      wait: (e, d) => e === 'rjPlayed' && d === 'trojan',
+      wait: (e) => e === 'horseLoaded',
       waitText: 'PLAY TROJAN HORSE',
       skip: () => {
         game.closeRJ();
@@ -9683,7 +10093,7 @@ const TUT = {
       pos: LEFTLOW,
       target: ['#btn-integrate'],
       title: 'Hidden inside the horse',
-      body: "Trojan Horse loaded your bounds straight into the console without spending any cards. Integrate to finish the enemy. Once used, a Riemann's Joker sits greyed out until the next round.",
+      body: "Trojan Horse loaded your bounds straight into the console without spending any cards. It only counts as used once you <b>integrate</b>: take a bound back out and both unload for free. Integrate to finish the enemy.",
       wait: (e) => e === 'levelDone',
       waitText: 'INTEGRATE',
     },
@@ -9827,6 +10237,7 @@ const TUT = {
     game.levelInRound = 1;
     this.active = true;
     game.setScene('game');
+    this.moved = null;
     this.go(0);
   },
   go(i) {
@@ -9868,8 +10279,54 @@ const TUT = {
     const b = $('tutorial-bubble'),
       big = game.calcBig && !$('calc-win').classList.contains('hidden'),
       p = this.cur().pos;
-    b.style.left = (big ? 932 : p.x) + 'px';
-    b.style.top = (big ? Math.min(430, 796 - b.offsetHeight) : p.y) + 'px';
+    const at = this.moved || { x: big ? 932 : p.x, y: big ? Math.min(430, 796 - b.offsetHeight) : p.y };
+    this.moveBubble(at.x, at.y);
+  },
+  // keeps the card on screen, whatever its height
+  moveBubble(x, y) {
+    const b = $('tutorial-bubble'),
+      nx = Math.max(0, Math.min(1280 - b.offsetWidth, x)),
+      ny = Math.max(0, Math.min(800 - b.offsetHeight, y));
+    b.style.left = nx + 'px';
+    b.style.top = ny + 'px';
+    return { x: nx, y: ny };
+  },
+  // once the player drags the card it stays where they put it; a double click sends it back
+  bindBubble() {
+    const b = $('tutorial-bubble');
+    let d = null;
+    b.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 || !e.isPrimary || e.target.closest('button')) return;
+      const [x, y] = pointerApp(e.clientX, e.clientY);
+      d = { pid: e.pointerId, x0: e.clientX, y0: e.clientY, dx: x - b.offsetLeft, dy: y - b.offsetTop, on: false };
+    });
+    const end = (e) => {
+      if (!d || e.pointerId !== d.pid) return;
+      if (d.on) {
+        b.classList.remove('dragging');
+        game._dragClick = true; // the click that follows a drag must not skip the typing
+        setTimeout(() => (game._dragClick = false), 0);
+      }
+      d = null;
+    };
+    window.addEventListener('pointermove', (e) => {
+      if (!d || e.pointerId !== d.pid) return;
+      if (!(e.buttons & 1)) return end(e);
+      if (!d.on) {
+        if (Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < 7) return;
+        d.on = true;
+        b.classList.add('dragging');
+      }
+      const [x, y] = pointerApp(e.clientX, e.clientY);
+      this.moved = this.moveBubble(x - d.dx, y - d.dy);
+    });
+    window.addEventListener('pointerup', end);
+    window.addEventListener('pointercancel', end);
+    b.addEventListener('dblclick', (e) => {
+      if (e.target.closest('button')) return;
+      this.moved = null;
+      this.placeBubble();
+    });
   },
   point() {
     const s = this.cur(),
@@ -10033,6 +10490,7 @@ MOTES.init();
 JUICE.init();
 CURSOR.init();
 game.applySettings();
+TUT.bindBubble();
 $('tut-body').parentElement.addEventListener('click', (e) => {
   if (TUT.typing && !e.target.closest('button')) TUT.hush();
 });
