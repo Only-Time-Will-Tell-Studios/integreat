@@ -460,6 +460,53 @@ Object.assign(SPR_DEF, {
     '.NNNNNNNNN..',
   ],
 });
+Object.assign(SPR_DEF, {
+  reverse: [
+    '....r.......',
+    '..rr........',
+    'rrrrrrrrrr..',
+    '..rr........',
+    '....r..c....',
+    '........cc..',
+    '..cccccccccc',
+    '........cc..',
+    '.......c....',
+  ],
+  iunit: [
+    '.....ww.....',
+    '.....ww.....',
+    '............',
+    '....ppp.....',
+    '.....pp.....',
+    '.....pp.....',
+    '.....pp.....',
+    '.....pp..P..',
+    '....PPPPP...',
+  ],
+  ansatz: [
+    '.........yw.',
+    '........yyy.',
+    '.......ooy..',
+    '......ooo...',
+    '.....ooo....',
+    '....mwo.....',
+    '.rr.mm......',
+    'r..r......bb',
+    '....gg..bb..',
+    '......gg....',
+  ],
+  branch: [
+    'r.........c.',
+    '.r.......c..',
+    '..o.....b...',
+    '...y...b....',
+    '....g.p.....',
+    '.....w......',
+    '.....w......',
+    '.....w......',
+    '.....w......',
+  ],
+});
 const SPR = {};
 Object.entries(SPR_DEF).forEach(([k, rows]) => (SPR[k] = makeSprite(rows, ['mascot', 'joker'].includes(k) ? 6 : 4)));
 function hydrateSprites(root = document) {
@@ -2125,7 +2172,7 @@ const SFX = {
     [57, 64, 69].forEach((m) => this.tone({ f: hz(m), d: 0.8, v: 0.07, type: 'triangle', a: 0.1, wet: 0.7 }));
   },
   rjPlay(r) {
-    const L = { common: [0, 7, 12], rare: [0, 4, 7, 12, 16], epic: [0, 3, 7, 10, 14, 19], legendary: [0, 4, 7, 11, 14, 19, 24, 28] }[r] || [0, 7, 12];
+    const L = { common: [0, 7, 12], rare: [0, 4, 7, 12, 16], epic: [0, 3, 7, 10, 14, 19], legendary: [0, 4, 7, 11, 14, 19, 24, 28], chromatic: [0, 4, 7, 11, 14, 19, 24, 28] }[r] || [0, 7, 12];
     this.tone({ f: 70, f2: 35, d: 0.8, v: 0.5 });
     L.forEach((k, i) => this.tone({ f: hz(62 + k), d: 0.9, v: 0.085, type: 'triangle', at: i * 0.05, wet: 0.8, pan: i % 2 ? 0.5 : -0.5 }));
   },
@@ -2675,6 +2722,45 @@ class CalcFn {
       if (Math.abs(y - z) > 1e-6 * Math.max(1, Math.abs(y))) return `F' != f at ${x.toFixed(2)} (${z} vs ${y})`;
     }
     return null;
+  }
+}
+
+// a function the player drew: straight lines between the heights chosen at x = 0..9, so every area is exact
+class SketchFn {
+  constructor(heights, like) {
+    this.sketch = true;
+    this.heights = [...heights];
+    this.dom = ALL_VALUES;
+    this.tier = like.tier;
+    this.tech = 'Ansatz';
+    this.time = like.time;
+    this.kind = like.kind;
+    this.big = like.big;
+    this.src = 'sketch ' + heights.join(' ');
+    this.Fsrc = 'the area under your sketch';
+    this.vals = [0];
+    for (let i = 1; i < heights.length; i++) this.vals[i] = this.vals[i - 1] + (heights[i - 1] + heights[i]) / 2;
+  }
+  withDom() {
+    return this;
+  }
+  evaluate(x) {
+    const n = this.heights.length - 1,
+      u = Math.max(0, Math.min(n, x)),
+      i = Math.min(n - 1, Math.floor(u));
+    return this.heights[i] + (this.heights[i + 1] - this.heights[i]) * (u - i);
+  }
+  anti(x) {
+    return this.vals[x];
+  }
+  area(a, b) {
+    return Math.round((this.anti(b) - this.anti(a)) * 12) / 12;
+  }
+  toDisplay() {
+    return 'your sketch';
+  }
+  antiDisplay() {
+    return 'area under your sketch';
   }
 }
 
@@ -3831,7 +3917,10 @@ const RARITY = {
   rare: { name: 'Rare', color: '#ff6b7a', weight: 26, inf: 9 },
   epic: { name: 'Epic', color: '#c77dff', weight: 7, inf: 16 },
   legendary: { name: 'Legendary', color: '#ffd23f', weight: 1.4, inf: 90 },
+  // never rolled with the others: see rollStock
+  chromatic: { name: 'Chromatic', color: '#ff7ad9', weight: 0, inf: 999 },
 };
+const CHROMA_CHANCE = 0.02; // per shop restock, from round 4 on
 const RARITY_ORDER = Object.keys(RARITY);
 const RJ = {
   trojan: {
@@ -4113,6 +4202,27 @@ const RJ = {
     bg2: '#040620',
     desc: 'One side, no end. For the rest of the round, the lower-bound card of every attack comes back to your hand.',
   },
+  orientation: {
+    name: 'Orientation Reversal',
+    rarity: 'epic',
+    art: 'reverse',
+    cost: 33,
+    bd: '#ffc0c8',
+    bg1: '#5a0a2a',
+    bg2: '#16020a',
+    desc: 'Swap the ends, flip the sign. For the rest of this level you may set a greater than b: the integral runs backwards, and its damage heals the enemy. Overheal to line up an exact kill.',
+  },
+  imaginary: {
+    name: 'Imaginary Unit',
+    rarity: 'epic',
+    art: 'iunit',
+    cost: 32,
+    uses: 2,
+    bd: '#d0c0ff',
+    bg1: '#2a0a66',
+    bg2: '#090220',
+    desc: 'Multiply by i. Your next attack leaves the real line and deals nothing yet. The attack after it brings it back, and both land as one single hit.',
+  },
 
   hypothesis: {
     name: 'Riemann Hypothesis',
@@ -4157,6 +4267,30 @@ const RJ = {
     bg1: '#5a2e00',
     bg2: '#180c00',
     desc: 'Results from nowhere. For the rest of the round, every Perfect Kill pays 3 coins and raises your starting mult by 0.1 for the rest of the run.',
+  },
+  ansatz: {
+    name: 'Ansatz',
+    rarity: 'chromatic',
+    art: 'ansatz',
+    cost: 30,
+    currency: 'gems',
+    gems: 25,
+    bd: '#ffffff',
+    bg1: '#3a1a5a',
+    bg2: '#0c0418',
+    desc: 'Guess the form, then make it true. Draw a new f(x) for this enemy: every integral uses your curve for the rest of the level. Works on bosses.',
+  },
+  branch: {
+    name: 'Branch Cut',
+    rarity: 'chromatic',
+    art: 'branch',
+    cost: 35,
+    currency: 'gems',
+    gems: 30,
+    bd: '#ffffff',
+    bg1: '#0a2a5a',
+    bg2: '#030a18',
+    desc: 'Step onto another sheet. If your run would end this main round, the round starts over in a new timeline, and this Joker is gone forever.',
   },
 };
 const RJ_IDS = Object.keys(RJ).sort((a, b) => RARITY_ORDER.indexOf(RJ[a].rarity) - RARITY_ORDER.indexOf(RJ[b].rarity));
@@ -4228,7 +4362,7 @@ const PACKS = {
     cost: 22,
     w: 3,
     cls: 'dark',
-    ok: (g) => g.unownedRJ().some((id) => RJ[id].rarity !== 'legendary'),
+    ok: (g) => g.unownedRJ().some((id) => !['legendary', 'chromatic'].includes(RJ[id].rarity)),
     open: (g) => g.openPicker('riemann'),
     desc: () => "Look at up to 3 Riemann's Jokers and keep 1.",
   },
@@ -4888,7 +5022,7 @@ function rjCardHTML(id, cls = '', extra = '') {
 }
 const rarityTag = (id) => {
   const r = RARITY[RJ[id].rarity];
-  return `<i class="rtag" style="background:${r.color}">${r.name.toUpperCase()}</i>`;
+  return `<i class="rtag rt-${RJ[id].rarity}" style="background-color:${r.color}">${r.name.toUpperCase()}</i>`;
 };
 const darkCardHTML = (cls = '') => `<div class="rjcard dark ${cls}"><div class="q">?</div></div>`;
 const modBadge = (m, off) => {
@@ -5102,6 +5236,7 @@ class Game {
     this.partsNext = false;
     this.periodicNext = false;
     this.doubleNext = false;
+    this.branchOn = false;
     this.mobiusOn = false;
     this.axiomOn = false;
     this.ramaOn = false;
@@ -5116,6 +5251,9 @@ class Game {
     this.epsilonOn = false;
     this.reflectNext = false;
     this.simpsonOn = false;
+    this.reverseOn = false;
+    this.imagNext = false;
+    this.imagHeld = 0;
     this.clockStopped = false;
     this.freezeActive = false;
     this.freezeTimer = 0;
@@ -5228,7 +5366,7 @@ class Game {
     );
   }
   closeOverlays() {
-    ['cashout', 'game-over-screen', 'confirm-modal', 'numpad-modal', 'joker-modal', 'trojan-modal', 'rj-zoom', 'settings-modal', 'picker', 'rj-table', 'builder-modal'].forEach((id) =>
+    ['cashout', 'game-over-screen', 'confirm-modal', 'numpad-modal', 'joker-modal', 'trojan-modal', 'rj-zoom', 'settings-modal', 'picker', 'rj-table', 'builder-modal', 'sketch-modal'].forEach((id) =>
       $(id).classList.add('hidden'),
     );
     this.audioMood();
@@ -5419,7 +5557,7 @@ class Game {
     }
     const a = parseInt(this.slotA.value),
       b = parseInt(this.slotB.value);
-    if (a >= b) {
+    if (a === b || (a > b && !this.reverseOn)) {
       btn.disabled = true;
       vm.innerText = a === b ? 'Zero width (a = b)' : `Invalid: a (${a}) > b (${b})`;
       preview.innerHTML = '<span style="color:#ff4c5b">INVALID BOUNDS</span>';
@@ -5433,7 +5571,7 @@ class Game {
     const show = (Fa, Fb, c1, c2, c3) =>
       `<span style="color:${c1}">${toMixed(Fb).replace('-', '−')}</span> − <span style="color:${c2}">${nice(Fa)}</span> = <b style="color:${c3}">${toMixed(Fb - Fa).replace('-', '−')}</b>`;
     if (real) preview.innerHTML = show(this.fn.anti(a), this.fn.anti(b), '#4aa8ff', '#b36bff', '#fff');
-    else if (this.simpsonOn) preview.innerHTML = `DAMAGE = <b style="color:#d0ffb0">${toMixed(this.fn.area(a, b)).replace('-', '−')}</b>`;
+    else if (this.simpsonOn || this.fn.sketch) preview.innerHTML = `DAMAGE = <b style="color:#d0ffb0">${toMixed(this.fn.area(a, b)).replace('-', '−')}</b>`;
     else if (this.userF) {
       const Fa = this.userF(a),
         Fb = this.userF(b);
@@ -5614,7 +5752,7 @@ class Game {
       this._tipEl = null;
       this.hideTip();
     } // what it described is gone
-    const paused = !$('settings-modal').classList.contains('hidden') || (window.TUT && TUT.pausesTimers());
+    const paused = !$('settings-modal').classList.contains('hidden') || !$('sketch-modal').classList.contains('hidden') || (window.TUT && TUT.pausesTimers());
     if (this.scene === 'game' && this.state === 'play' && !paused) this.tick(dt);
     if (this.scene === 'game' && !$('graph-win').classList.contains('collapsed') && this.fn) this.renderGraph();
     this.devReadout(dt);
@@ -5722,6 +5860,10 @@ class Game {
     if (this.simpsonOn) L.push(['bars', '', 0, 0, "SIMPSON'S RULE|The console shows the damage of any bounds this level.", '#d0ffb0']);
     if (this.periodicNext) L.push(['loop', '', 0, 0, 'PERIODIC FUNCTION|The cards of your next attack come back.', '#b0ffe0']);
     if (this.doubleNext) L.push(['twin', '', 0, 0, 'DOUBLE INTEGRAL|Your next attack deals double damage.', '#ff8a3d']);
+    if (this.reverseOn) L.push(['reverse', '', 0, 0, 'ORIENTATION REVERSAL|a may be greater than b: the attack heals.', '#ffc0c8']);
+    if (this.imagNext) L.push(['iunit', '', 0, 0, 'IMAGINARY UNIT|Your next attack is held back.', '#d0c0ff']);
+    if (this.imagHeld) L.push(['iunit', '+i', 0, 0, `IMAGINARY DAMAGE|${toMixed(this.imagHeld)} lands with your next attack.`, '#ff7ad9']);
+    if (this.branchOn) L.push(['branch', '', 0, 0, 'BRANCH CUT|If the run would end this round, the round starts over.', '#ffffff']);
     [
       ['mobiusOn', 'mobius', 'MOBIUS STRIP|The lower-bound card of every attack comes back.'],
       ['axiomOn', 'choice', 'AXIOM OF CHOICE|Every card is a Joker.'],
@@ -5738,7 +5880,7 @@ class Game {
       this._fxSig = sig;
       box.innerHTML = L.map(
         (l) =>
-          `<span class="fxchip" data-tip="${l[4]}" style="--fc:${l[5]}"><img src="${SPR[l[0]]}">${l[1] !== '' ? `<b>${l[1]}${l[2] ? 's' : 'L'}</b>` : ''}${l[2] ? '<u><i></i></u>' : ''}</span>`,
+          `<span class="fxchip" data-tip="${l[4]}" style="--fc:${l[5]}"><img src="${SPR[l[0]]}">${l[1] !== '' ? `<b>${l[1]}${l[2] ? 's' : typeof l[1] === 'number' ? 'L' : ''}</b>` : ''}${l[2] ? '<u><i></i></u>' : ''}</span>`,
       ).join('');
     }
     let k = 0;
@@ -5805,7 +5947,7 @@ class Game {
       if (el.dataset.rj) {
         const id = el.dataset.rj,
           r = RJ[id];
-        tip.innerHTML = `${rarityTag(id)}<b>${r.name.toUpperCase()}</b>${rjDesc(id)}<i>${this.infinity ? `Costs ${RARITY[r.rarity].inf} coins per use` : rjLimit(id)} · ${this.owned().includes(id) ? 'You own this' : r.cost + ' coins'}</i>`;
+        tip.innerHTML = `${rarityTag(id)}<b>${r.name.toUpperCase()}</b>${rjDesc(id)}<i>${this.infinity ? `Costs ${RARITY[r.rarity].inf} coins per use` : rjLimit(id)} · ${this.owned().includes(id) ? 'You own this' : r.cost + ' ' + (r.currency || 'coins')}</i>`;
       } else {
         const [t, d] = el.dataset.tip.split('|');
         tip.innerHTML = `<b>${t}</b>${d}`;
@@ -6029,6 +6171,21 @@ Object.assign(Game.prototype, {
     this.roundPar = 0;
     this.attacks = 0;
     this.clearRoundEffects();
+    // Branch Cut returns to this moment
+    this.roundStart = {
+      levels,
+      data: {
+        inventory: { ...this.inventory },
+        coins: this.coins,
+        gems: this.gems,
+        skips: this.skips,
+        totalScore: this.totalScore,
+        startMult: this.startMult,
+        cleared: this.cleared,
+        streak: this.streak,
+        bestStreak: this.bestStreak,
+      },
+    };
     if (this.opt) {
       this.opt.timeLeft = this.opt.timeLimit || 0;
       this.opt.flags = {};
@@ -6144,7 +6301,7 @@ Object.assign(Game.prototype, {
     if (this.state !== 'play' || !this.slotA || !this.slotB) return;
     const a = parseInt(this.slotA.value),
       b = parseInt(this.slotB.value);
-    if (a >= b) return;
+    if (a === b || (a > b && !this.reverseOn)) return;
     if (this.mode === 'tutorial' && TUT.cur().noAttack) return AU.fx('deny');
     if (this.horseLoaded()) {
       // coins may have been spent since the horse was loaded
@@ -6166,6 +6323,7 @@ Object.assign(Game.prototype, {
       levelAttacks: this.levelAttacks,
       formIdx: this.formIdx,
       streak: this.streak,
+      imagHeld: this.imagHeld,
       hand: [...this.hand, this.slotA, this.slotB].filter((c) => !c.isPhantom).map((c) => ({ ...c, value: c.isJoker ? 'JOKER' : c.value })),
     };
     // Periodic Function returns both cards, Mobius Strip the lower one
@@ -6183,7 +6341,7 @@ Object.assign(Game.prototype, {
     AU.fx('integrate');
     this.addMult((this.mod('doubleMult') ? 0.4 : 0.2) * (this.seriesOn ? 3 : 1));
     if (this.mod('toll')) this.loseCoins(1);
-    this.strike(Math.max(0, this.fn.area(a, b)) * times);
+    this.strike((a < b ? Math.max(0, this.fn.area(a, b)) : -Math.max(0, this.fn.area(b, a))) * times);
   },
   addMult(n) {
     this.mult += n * (this.eulerOn ? 2 : 1);
@@ -6203,11 +6361,18 @@ Object.assign(Game.prototype, {
   },
 
   strike(damage) {
-    const [w, h] = centerOf('enemy-win'),
-      remaining = this.enemyHP,
+    const [w, h] = centerOf('enemy-win');
+    if (this.imagNext) return this.holdImaginary(damage, w, h);
+    if (this.imagHeld) {
+      damage += this.imagHeld;
+      this.imagHeld = 0;
+      spawnFloatingText('BACK TO REAL!', w, h - 40, 'text-purple-400', 150);
+    }
+    const remaining = this.enemyHP,
       healer = this.hasMod('healer');
+    if (damage < 0) damage = Math.max(damage, remaining - 2 * this.maxHP); // healing stops at double HP
     // armor: weak hits bounce
-    if (this.hasMod('armored') && damage < this.armor - 1e-6) {
+    if (this.hasMod('armored') && damage >= 0 && damage < this.armor - 1e-6) {
       spawnFloatingText('BLOCKED!', w, h + 20, 'text-cyan-400');
       FX.shake(8, 150);
       AU.fx('block');
@@ -6250,7 +6415,8 @@ Object.assign(Game.prototype, {
       perfect = false,
       isOver = false,
       wrapped = false;
-    if (!bounced) spawnFloatingText(`-${toMixed(damage)}`, w, h + 30, 'text-orange-400');
+    if (!bounced)
+      spawnFloatingText(damage < 0 ? `+${toMixed(-damage)} HP` : `-${toMixed(damage)}`, w, h + 30, damage < 0 ? 'text-yellow-300' : 'text-orange-400');
     if (saved) spawnFloatingText(saved, w, h - 60, 'text-purple-400', 250);
 
     if (bounced) {
@@ -6259,6 +6425,11 @@ Object.assign(Game.prototype, {
       JUICE.ring(w, h, '#d6f6ff', 1.4);
       spawnFloatingText('REFLECTED!', w, h - 10, 'text-cyan-400', 100);
       log = `<span style="color:#d6f6ff">REFLECTED!</span> The enemy is left with ${toMixed(remaining - damage)} HP`;
+    } else if (damage < 0) {
+      AU.fx('heal');
+      FX.pulse(2);
+      JUICE.ring(w, h, '#ffc0c8', 1);
+      log = `<span style="color:#ffc0c8">REVERSED!</span> The enemy heals ${toMixed(-damage)} HP`;
     } else if (overkill > 0.01 && healer) {
       // overkilling is how Healers are meant to die: no penalty, half the Perfect Kill bonus
       const bonus = Math.floor(this.maxHP * Math.max(1, this.difficulty) * 0.5);
@@ -6348,6 +6519,23 @@ Object.assign(Game.prototype, {
     $('message-log').innerHTML = log;
     this.enemyHP -= damage;
     this.afterStrike({ perfect, overkill: isOver, boom });
+  },
+  // Imaginary Unit: this attack is kept off the real line, so nothing on the enemy reacts to it yet
+  holdImaginary(damage, w, h) {
+    this.imagNext = false;
+    this.imagHeld += damage;
+    AU.fx('morph');
+    FX.pulse(4);
+    JUICE.ring(w, h, '#b36bff', 1.4);
+    spawnFloatingText(`${toMixed(this.imagHeld)}i`, w, h + 30, 'text-purple-400');
+    $('message-log').innerHTML = `<span style="color:#d0c0ff">IMAGINARY!</span> ${toMixed(damage)} dmg waits for your next attack`;
+    this.renderFx();
+    if (this.hasMod('transformer')) this.transform();
+    // with no attack left to bring it back, it lands now
+    const c = this.hand,
+      stuck = c.length < 2 || (!c.some((x) => x.isJoker) && c.every((x) => x.value === c[0].value));
+    if (stuck) this.later(700, () => this.strike(0));
+    else if (this.fourierOn) this.showHint();
   },
   addScore(n) {
     n = Math.floor(n);
@@ -6496,12 +6684,14 @@ Object.assign(Game.prototype, {
     if (this.mode === 'tutorial' || this.mod('sealed')) return [];
     const can = (id) => (this.infinity ? this.canUseInf(id) : this.rjLeft(id) > 0 && this.gems >= this.rjGems(id)),
       have = this.infinity ? this.owned() : this.equipped;
-    return ['hypothesis', 'cantor', 'trojan', 'rewind', 'taylor', 'lhopital', 'dummy', 'axiom'].filter(
+    return ['hypothesis', 'cantor', 'trojan', 'rewind', 'taylor', 'lhopital', 'dummy', 'axiom', 'ansatz', 'branch'].filter(
       (id) =>
         have.includes(id) &&
         can(id) &&
         ((id !== 'taylor' && id !== 'dummy') || n > 0) &&
         (id !== 'axiom' || n > 1) &&
+        (id !== 'ansatz' || (n > 1 && !this.infinity)) &&
+        (id !== 'branch' || (!this.opt && !this.infinity && !this.branchOn)) &&
         (id !== 'rewind' || this.snapshot) &&
         (id !== 'lhopital' || (!this.isBoss && this.fn.tier > 1)),
     );
@@ -6572,6 +6762,7 @@ Object.assign(Game.prototype, {
   },
   triggerGameOver(reason) {
     if (this.cheat('god')) return this.godSave(reason);
+    if (this.branchOn) return this.crossBranch(reason);
     this.state = 'over';
     this.token++;
     this.clearLevelEffects();
@@ -6596,6 +6787,28 @@ Object.assign(Game.prototype, {
         : `Best on ${INF_DIFF[this.infDiff].name}: ${this.best()[this.infDiff] || 0} levels`
       : `${this.diff.name.toUpperCase()} · ${this.cleared} ENEMIES BEATEN · BEST STREAK ${this.bestStreak}`;
     confetti(...centerOf('game-over-screen'), ['#ff4c5b', '#120d1e', '#b5233a'], 50);
+  },
+  // Branch Cut: the run ends on this sheet and carries on from the start of the round on another
+  crossBranch(reason) {
+    const paid = this.branchPaid || 0;
+    this.branchOn = false;
+    this.state = 'resolving';
+    this.token++;
+    this.ownedRJ = this.ownedRJ.filter((id) => id !== 'branch');
+    this.equipped = this.equipped.filter((id) => id !== 'branch');
+    this.clearLevelEffects();
+    this.endBrainpower();
+    this.closeOverlays();
+    AU.fx('legendary');
+    FX.pulse(12);
+    FX.shake(40, 900);
+    flashScreen('flash-green');
+    banner('BRANCH CUT', String(reason).toUpperCase() + ' · NOT IN THIS TIMELINE', 'gold');
+    this.later(1600, () => {
+      const s = this.roundStart;
+      Object.assign(this, s.data, { inventory: { ...s.data.inventory }, gems: Math.max(0, s.data.gems - paid) });
+      this.startRound(s.levels);
+    });
   },
   // skip tokens: jump past a regular enemy (dev mode may skip anything)
   canSkip() {
@@ -6727,7 +6940,7 @@ Object.assign(Game.prototype, {
     this.emods = [];
     if (fresh || !this.stock) {
       this.rollStock();
-      this.opts = this.genOptionals();
+      this.opts = this.round < 1 ? [] : this.genOptionals(); // none before the first main round
       this.plan = this.planNext();
     }
     this.setScene('hub');
@@ -7099,7 +7312,7 @@ Object.assign(Game.prototype, {
   // pick an unowned joker by rarity odds. Legendaries never come out of packs or the normal roll, see rollStock.
   rollRJ(exclude = [], min = 'common') {
     const pool = this.unownedRJ().filter(
-      (id) => !exclude.includes(id) && RJ[id].rarity !== 'legendary' && RARITY_ORDER.indexOf(RJ[id].rarity) >= RARITY_ORDER.indexOf(min),
+      (id) => !exclude.includes(id) && !['legendary', 'chromatic'].includes(RJ[id].rarity) && RARITY_ORDER.indexOf(RJ[id].rarity) >= RARITY_ORDER.indexOf(min),
     );
     if (!pool.length) return null;
     const tiers = RARITY_ORDER.filter((r) => pool.some((id) => RJ[id].rarity === r)),
@@ -7127,6 +7340,9 @@ Object.assign(Game.prototype, {
       const L = this.unownedRJ().filter((id) => RJ[id].rarity === 'legendary');
       if (L.length && this.round >= 4 && Math.random() < 0.08) this.legend = pick(L);
     }
+    // a Chromatic is rarer still, costs gems, and is gone at the next restock
+    const C = this.unownedRJ().filter((id) => RJ[id].rarity === 'chromatic');
+    if (!this.infinity && C.length && this.round >= 4 && Math.random() < CHROMA_CHANCE) s.rj.push(pick(C));
     this.stock = s;
   },
   // what is on the shelves right now. Dev mode always offers every pack.
@@ -7178,8 +7394,8 @@ Object.assign(Game.prototype, {
     this.emit('bought', id);
   },
   buyRJ(id) {
-    if (!this.spend(RJ[id].cost)) return;
-    AU.fx(RJ[id].rarity === 'legendary' ? 'legendary' : 'buy');
+    if (!this.spend(RJ[id].cost, RJ[id].currency)) return;
+    AU.fx(['legendary', 'chromatic'].includes(RJ[id].rarity) ? 'legendary' : 'buy');
     this.stock.rj = this.stock.rj.filter((x) => x !== id);
     this.acquireRJ(id);
     this.afterBuy();
@@ -7310,7 +7526,7 @@ Object.assign(Game.prototype, {
     return cards.filter((c) => have[c.value] > (need[c.value] || 0));
   },
   findPerfect() {
-    return solvePerfect(this.allCards(), this.formSeq(), this.enemyHP, this.hasMod('armored') ? this.armor : 0);
+    return solvePerfect(this.allCards(), this.formSeq(), this.enemyHP - (this.imagHeld || 0), this.hasMod('armored') ? this.armor : 0);
   },
   // map a solver pair back to concrete card ids (prefer cards already sitting in the bounds)
   pairIds(pair) {
@@ -7563,7 +7779,7 @@ Object.assign(Game.prototype, {
     this.rjUsed[id] = (this.rjUsed[id] || 0) + 1;
     this._stuck = null;
     this.closeRJ();
-    AU.fx(id === 'domain' ? 'domain' : RJ[id].rarity === 'legendary' ? 'legendary' : 'rjPlay', RJ[id].rarity);
+    AU.fx(id === 'domain' ? 'domain' : ['legendary', 'chromatic'].includes(RJ[id].rarity) ? 'legendary' : 'rjPlay', RJ[id].rarity);
     this.renderFx();
     this.renderPowerups();
     FX.pulse(5);
@@ -7855,6 +8071,35 @@ Object.assign(Game.prototype, {
         confetti(x, y, ['#ffd8a0', '#ffd23f', '#fff4d6'], 60);
         banner("THE NOTEBOOK OPENS", 'PERFECT KILLS COMPOUND', 'gold');
         return true;
+      case 'orientation':
+        if (this.reverseOn) return 'ALREADY REVERSED';
+        this.reverseOn = true;
+        this.updatePreview();
+        say('a > b IS ALLOWED', 'text-rose-400');
+        return true;
+      case 'imaginary':
+        if (this.imagNext) return 'ALREADY ACTIVE';
+        this.imagNext = true;
+        say('NEXT ATTACK x i', 'text-purple-400');
+        return true;
+      case 'ansatz':
+        if (this.infinity) return 'NOT IN INFINITY MODE';
+        if (this.fn.sketch) return 'ALREADY YOUR CURVE';
+        this.openSketch();
+        this.closeRJ();
+        return 'pending';
+      case 'branch': {
+        if (this.infinity) return 'NOT IN INFINITY MODE';
+        if (this.opt) return 'THE RUN CANNOT END HERE';
+        if (this.mode === 'tutorial') return 'NOT IN THE TUTORIAL';
+        if (this.branchOn) return 'ALREADY CUT';
+        this.branchOn = true;
+        this.branchPaid = this.rjGems(id);
+        banner('BRANCH CUT', 'ANOTHER SHEET IS WAITING', 'opt');
+        const stuck = this._stuck;
+        if (stuck) this.later(1200, () => this.lose(stuck)); // already out of moves: cross over now
+        return true;
+      }
       case 'euler':
         if (this.eulerOn) return 'ALREADY BEAUTIFUL';
         this.eulerOn = true;
@@ -7876,6 +8121,121 @@ Object.assign(Game.prototype, {
     this.hintIds = [];
     this.marks.forEach((m) => (m.dmg = {}));
     this.renderHand();
+  },
+  openSketch() {
+    const hp = this.enemyHP,
+      den = (toFraction(hp) || [0, 1])[1],
+      max = Math.min(60, Math.max(10, Math.ceil(hp)));
+    // heights move in steps that can add up to the enemy's HP exactly
+    this.sketch = {
+      h: ALL_VALUES.map((x) => Math.max(0, Math.min(max, Math.round(this.fn.evaluate(x) || 0)))),
+      step: den === 3 ? 1 / 3 : den === 4 ? 1 / 2 : 1,
+      max,
+      last: null,
+    };
+    $('sketch-modal').classList.remove('hidden');
+    this.drawSketch();
+  },
+  sketchPoint(e, down) {
+    const k = this.sketch,
+      cv = $('sketch-canvas');
+    if (!k || (!down && k.last === null)) return;
+    if (down) cv.setPointerCapture(e.pointerId);
+    const r = cv.getBoundingClientRect(),
+      [px] = pointerApp(e.clientX, e.clientY),
+      [, py] = pointerApp(e.clientX, e.clientY),
+      box = appRect(cv),
+      u = ((px - box.left) / box.width) * cv.width,
+      v = ((py - box.top) / box.height) * cv.height;
+    if (!r.width) return;
+    const x = Math.max(0, Math.min(9, Math.round((u - 40) / ((cv.width - 70) / 9)))),
+      raw = ((cv.height - 30 - v) / (cv.height - 50)) * k.max,
+      y = Math.max(0, Math.min(k.max, Math.round(raw / k.step) * k.step));
+    // a fast stroke skips points, so fill the ones in between
+    const from = down || k.last === null ? x : k.last,
+      y0 = k.h[from];
+    for (let i = Math.min(from, x); i <= Math.max(from, x); i++)
+      k.h[i] = from === x ? y : Math.round((y0 + ((y - y0) * (i - from)) / (x - from)) / k.step) * k.step;
+    k.last = x;
+    this.drawSketch();
+  },
+  drawSketch() {
+    const k = this.sketch,
+      cv = $('sketch-canvas'),
+      c = cv.getContext('2d'),
+      W = cv.width,
+      H = cv.height,
+      X = (i) => 40 + (i * (W - 70)) / 9,
+      Y = (v) => H - 30 - (v / k.max) * (H - 50),
+      num = (v) => toMixed(Math.round(v * 12) / 12);
+    c.clearRect(0, 0, W, H);
+    c.font = '18px VT323, monospace';
+    c.textAlign = 'center';
+    c.lineWidth = 1;
+    for (let i = 0; i <= 9; i++) {
+      c.strokeStyle = 'rgba(130,110,220,0.3)';
+      c.beginPath();
+      c.moveTo(X(i), Y(0));
+      c.lineTo(X(i), Y(k.max));
+      c.stroke();
+      c.fillStyle = '#ffd23f';
+      c.fillText(i, X(i), H - 8);
+    }
+    for (let j = 0; j <= 4; j++) {
+      const v = Math.round((k.max * j) / 4);
+      c.beginPath();
+      c.moveTo(X(0), Y(v));
+      c.lineTo(X(9), Y(v));
+      c.stroke();
+      c.fillStyle = '#9d95d0';
+      c.fillText(v, 18, Y(v) + 5);
+    }
+    c.beginPath();
+    c.moveTo(X(0), Y(0));
+    k.h.forEach((v, i) => c.lineTo(X(i), Y(v)));
+    c.lineTo(X(9), Y(0));
+    c.fillStyle = 'rgba(199,125,255,0.3)';
+    c.fill();
+    c.beginPath();
+    k.h.forEach((v, i) => (i ? c.lineTo(X(i), Y(v)) : c.moveTo(X(i), Y(v))));
+    c.strokeStyle = '#ff7ad9';
+    c.lineWidth = 4;
+    c.stroke();
+    k.h.forEach((v, i) => {
+      c.fillStyle = '#fff4d6';
+      c.fillRect(X(i) - 5, Y(v) - 5, 10, 10);
+      c.fillText(num(v), X(i), Math.max(14, Y(v) - 10));
+    });
+    // what each unit step is worth
+    c.fillStyle = '#2ee6c0';
+    for (let i = 0; i < 9; i++) c.fillText(num((k.h[i] + k.h[i + 1]) / 2), (X(i) + X(i + 1)) / 2, H - 36);
+    $('sketch-info').innerHTML = `ENEMY HP <b>${toMixed(this.enemyHP)}</b> · the green numbers are the damage of each step of 1`;
+  },
+  sketchCancel() {
+    $('sketch-modal').classList.add('hidden');
+    this.sketch = null;
+  },
+  sketchConfirm() {
+    const k = this.sketch;
+    if (!k || this.state !== 'play') return this.sketchCancel();
+    if (k.h.every((v) => !v)) return AU.fx('deny');
+    const sk = new SketchFn(k.h, this.fn);
+    this.sketchCancel();
+    this.forms = [sk];
+    this.formIdx = 0;
+    this.fn = sk;
+    this.emods = this.emods.filter((m) => m !== 'transformer'); // your curve holds still
+    this.snapshot = null; // Rewind can't undo a change of function
+    this.hintIds = [];
+    this.marks.forEach((m) => (m.dmg = {}));
+    this.resetCalc();
+    this.renderCalc();
+    this.fitGraph();
+    this.renderEnemy();
+    this.updateSlotUI();
+    this.renderHand();
+    banner('ANSATZ', 'THE ENEMY IS WHAT YOU SAY IT IS', 'gold');
+    this.finishRJ('ansatz');
   },
   collapseDomain() {
     this.domainActive = false;
@@ -8078,6 +8438,7 @@ const DEV_ACTIONS = [
   ['mult', '+1 mult', 'run'],
   ['hub', 'Go to round hub', 'any'],
   ['builder', 'Level builder', 'any'],
+  ['chroma', 'Stock a Chromatic', 'run'],
   ['report', 'Copy bug report', 'any'],
 ];
 const BUILD_DEFAULT = () => ({
@@ -8180,6 +8541,13 @@ Object.assign(Game.prototype, {
         this.rjLevelUsed = false;
         this.renderPowerups();
         break;
+      case 'chroma': {
+        const C = RJ_IDS.filter((id) => RJ[id].rarity === 'chromatic' && !this.stock?.rj.includes(id));
+        if (!this.stock || this.infinity || !C.length) return this.itemMsg('NO SHOP SHELF FOR IT', 'text-slate-400');
+        this.stock.rj.push(pick(C));
+        if (this.scene === 'hub') this.hubPane('shop');
+        break;
+      }
       case 'mult':
         this.addMult(1);
         this.updateGlobalUI();
@@ -8603,7 +8971,7 @@ Object.assign(Game.prototype, {
     const ht = `${toMixed(hp)} / ${toMixed(this.maxHP)}`;
     $('hp-text').innerText = ht;
     $('hp-lbl').innerText = ht.length > 15 ? 'HP' : 'ENEMY HP';
-    const pc = Math.max(0, (this.enemyHP / this.maxHP) * 100);
+    const pc = Math.max(0, Math.min(100, (this.enemyHP / this.maxHP) * 100));
     $('hp-bar').style.width = $('hp-ghost').style.width = pc + '%';
     $('enemy-win').classList.toggle('low', pc > 0 && pc <= 30);
     const fat = $('hp-fat'),
@@ -8730,7 +9098,7 @@ Object.assign(Game.prototype, {
         ${!boss && n >= 4 ? '<b>CHOICE</b>May offer a small or big blind.' : ''}</div></div>`;
     }
     html += '<div class="vsep"></div>';
-    if (!this.opts.length) html += '<div class="none">No optional rounds this time.</div>';
+    if (!this.opts.length) html += `<div class="none">${this.round < 1 ? 'Optional rounds open after round 1.' : 'No optional rounds this time.'}</div>`;
     this.opts.forEach((o, i) => {
       const typeName = { classic: 'CLASSIC TRIAL', mental: 'MENTAL TRIAL', boss: 'OPTIONAL BOSS' }[o.type],
         tech = o.data ? [...new Set(o.data.map((l) => l.fn.tech))].join(', ') : '';
@@ -8774,8 +9142,8 @@ Object.assign(Game.prototype, {
             .map(
               (
                 id,
-              ) => `<div class="rjoffer ${RJ[id].rarity === 'legendary' ? 'leg' : ''}">${rjCardHTML(id)}<div class="meta">${rarityTag(id)}<b>${RJ[id].name.toUpperCase()}</b>${RJ[id].rarity === 'legendary' ? 'Stays here until you can afford it.' : 'Hover for details.'}<br><span class="rjl">${rjLimit(id)}</span><br>
-      <button class="pbtn gold sm" style="margin-top:6px" ${dis(RJ[id].cost)} data-quiet onclick="game.buyRJ('${id}')">${price(RJ[id].cost)}</button></div></div>`,
+              ) => `<div class="rjoffer ${RJ[id].rarity === 'legendary' ? 'leg' : ''}">${rjCardHTML(id)}<div class="meta">${rarityTag(id)}<b>${RJ[id].name.toUpperCase()}</b>${RJ[id].rarity === 'legendary' ? 'Stays here until you can afford it.' : RJ[id].rarity === 'chromatic' ? 'Gone at the next restock!' : 'Hover for details.'}<br><span class="rjl">${rjLimit(id)}</span><br>
+      <button class="pbtn ${RJ[id].currency ? 'teal' : 'gold'} sm" style="margin-top:6px" ${dis(RJ[id].cost, RJ[id].currency)} data-quiet onclick="game.buyRJ('${id}')">${price(RJ[id].cost, RJ[id].currency)}</button></div></div>`,
             )
             .join('')
         : '<div class="none" style="font-size:16px">None for sale. They appear by chance.</div>';
@@ -9224,9 +9592,9 @@ Object.assign(Game.prototype, {
     if (!mine && this.slotA && this.slotB) {
       const a = parseInt(this.slotA.value),
         b = parseInt(this.slotB.value);
-      if (a < b) {
-        const x0 = ox + a * sx,
-          x1 = ox + b * sx,
+      if (a < b || (this.reverseOn && a > b)) {
+        const x0 = ox + Math.min(a, b) * sx,
+          x1 = ox + Math.max(a, b) * sx,
           g = ctx.createLinearGradient(0, 0, 0, h),
           cy = (x) => {
             const y = Y(x);
@@ -9246,9 +9614,9 @@ Object.assign(Game.prototype, {
         ctx.setLineDash([5, 5]);
         ctx.beginPath();
         ctx.moveTo(x0, oy);
-        ctx.lineTo(x0, cy(a));
+        ctx.lineTo(x0, cy(Math.min(a, b)));
         ctx.moveTo(x1, oy);
-        ctx.lineTo(x1, cy(b));
+        ctx.lineTo(x1, cy(Math.max(a, b)));
         ctx.stroke();
         ctx.setLineDash([]);
       }
@@ -10977,6 +11345,12 @@ JUICE.init();
 CURSOR.init();
 game.applySettings();
 TUT.bindBubble();
+{
+  const cv = $('sketch-canvas');
+  cv.addEventListener('pointerdown', (e) => game.sketchPoint(e, true));
+  cv.addEventListener('pointermove', (e) => game.sketchPoint(e));
+  ['pointerup', 'pointercancel'].forEach((t) => cv.addEventListener(t, () => game.sketch && (game.sketch.last = null)));
+}
 $('tut-body').parentElement.addEventListener('click', (e) => {
   if (TUT.typing && !e.target.closest('button')) TUT.hush();
 });

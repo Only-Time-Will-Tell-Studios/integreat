@@ -358,6 +358,19 @@
               <div class="win-body" style="padding: 14px" id="builder-body"></div>
             </div>
           </div>
+          <div id="sketch-modal" class="screen modal hidden">
+            <div class="win" style="width: 760px">
+              <div class="win-title"><span>ANSATZ: DRAW f(x)</span></div>
+              <div class="win-body" style="padding: 14px; text-align: center">
+                <canvas id="sketch-canvas" width="720" height="420"></canvas>
+                <div id="sketch-info"></div>
+                <div class="build-btns">
+                  <button class="pbtn grey sm" onclick="game.sketchCancel()">CANCEL</button
+                  ><button class="pbtn green" id="sketch-go" onclick="game.sketchConfirm()">USE THIS FUNCTION</button>
+                </div>
+              </div>
+            </div>
+          </div>
           <div id="confirm-modal" class="screen modal hidden" onclick="if (event.target === this) game.cancelAbort();">
             <div class="win" role="alertdialog" aria-labelledby="confirm-title" aria-describedby="confirm-text">
               <div class="win-title"><span id="confirm-title">ABORT RUN?</span></div>
